@@ -1,9 +1,9 @@
-import { AIService } from './services/aiService.js?v=chat-ui-20261229-2';
-import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-2';
-import { StorageService } from './services/storageService.js?v=chat-ui-20261229-2';
+import { AIService } from './services/aiService.js?v=chat-ui-20261229-3';
+import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-3';
+import { StorageService } from './services/storageService.js?v=chat-ui-20261229-3';
 
 // Assegura que o monitor de boot reconheça a versão nova do módulo.
-document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-2';
+document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-3';
 const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
@@ -160,14 +160,17 @@ function renderMessages() {
   releaseObjectUrls();
   dom.messages.replaceChildren();
   const chat = currentConversation();
-  if (!chat?.messages.length) {
+  const empty = !chat?.messages.length;
+  document.querySelector('.main-pane').classList.toggle('is-empty', empty);
+  if (empty) {
     dom['welcome-view'].hidden = false;
     return;
   }
   dom['welcome-view'].hidden = true;
   for (const message of chat.messages) {
     const article = document.createElement('article');
-    article.className = 'message ' + message.role;
+    article.className = 'message ' + message.role + (message.streaming ? ' streaming' : '');
+    article.dataset.messageId = message.id;
     const who = document.createElement('div');
     who.className = 'message-role';
     who.textContent = message.role === 'user' ? 'Você' : '✦ Chrome IA';
@@ -186,6 +189,20 @@ function renderMessages() {
       bubble.textContent = message.text;
       article.appendChild(bubble);
     }
+    if (message.role === 'assistant' && message.streaming) {
+      const progress = document.createElement('div');
+      progress.className = 'generation-status';
+      progress.setAttribute('role', 'status');
+      const dots = document.createElement('span');
+      dots.className = 'thinking-dots';
+      dots.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 3; i++) dots.appendChild(document.createElement('i'));
+      const label = document.createElement('span');
+      label.className = 'generation-label';
+      label.textContent = message.progress || 'Gerando resposta…';
+      progress.append(dots, label);
+      article.appendChild(progress);
+    }
     if (message.error || message.partial) {
       const meta = document.createElement('div');
       meta.className = 'message-meta';
@@ -195,6 +212,27 @@ function renderMessages() {
     dom.messages.appendChild(article);
   }
   dom['chat-stage'].scrollTop = dom['chat-stage'].scrollHeight;
+}
+
+function updateStreamingMessage(message) {
+  // Atualiza apenas a resposta corrente, sem recriar imagens nem piscar a página.
+  const node = [...dom.messages.children].find((item) => item.dataset.messageId === message.id);
+  if (!node) return renderMessages();
+  const progress = node.querySelector('.generation-label');
+  if (progress) progress.textContent = message.progress || 'Gerando resposta…';
+  if (message.text) {
+    let bubble = node.querySelector('.bubble');
+    if (!bubble) {
+      bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      node.insertBefore(bubble, node.querySelector('.generation-status'));
+    }
+    if (bubble.textContent !== message.text) bubble.textContent = message.text;
+  }
+  const stage = dom['chat-stage'];
+  if (stage.scrollHeight - stage.scrollTop - stage.clientHeight < 180) {
+    stage.scrollTop = stage.scrollHeight;
+  }
 }
 
 function renderAll() {
@@ -349,7 +387,7 @@ async function submitChat() {
     return;
   }
 
-  const assistantMessage = { id: generateId(), role: 'assistant', text: '', createdAt: now() };
+  const assistantMessage = { id: generateId(), role: 'assistant', text: '', createdAt: now(), streaming: true, progress: 'Preparando resposta…' };
   chat.messages.push(assistantMessage);
   state.abortController = new AbortController();
   state.generating = true;
@@ -360,11 +398,15 @@ async function submitChat() {
   try {
     const result = await ai.generate({
       userMessage, priorMessages, settings, signal, modelPreparation,
-      onToken(value, direct) {
+      onToken(value) {
         assistantMessage.text = value;
-        if (direct) renderMessages();
+        updateStreamingMessage(assistantMessage);
       },
-      onStatus(message) { updateStatus(message); }
+      onStatus(message) {
+        assistantMessage.progress = message;
+        updateStatus(message);
+        updateStreamingMessage(assistantMessage);
+      }
     });
     if (signal.aborted) throw new DOMException('Interrompido', 'AbortError');
     assistantMessage.text = result.text;
@@ -385,6 +427,8 @@ async function submitChat() {
     if (!assistantMessage.partial) notify('Falha do modelo: ' + error.message, 0);
     console.error('Erro de geração:', error);
   } finally {
+    assistantMessage.streaming = false;
+    delete assistantMessage.progress;
     state.generating = false;
     state.abortController = null;
     ai.abort();
