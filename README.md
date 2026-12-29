@@ -213,3 +213,17 @@ O projeto agora **renderiza Markdown** em respostas, inclusive durante o streami
 **Tradução progressiva:** quando o Gemini Nano gera em inglês para traduzir a resposta ao português, o prompt interno orienta o modelo a usar frases simples, sem símbolos Markdown, porque a tradução por frases pode quebrar marcações. As respostas diretas dos idiomas nativos e o histórico anterior com Markdown válido continuam renderizando normalmente.
 
 Não limpe os dados do site ou IndexedDB ao atualizar. Rode `git pull` na branch e atualize o Chrome normalmente.
+
+## ⚡ Otimização: modelo carregado apenas quando necessário
+
+O Chrome distingue a **instalação do modelo em disco** do carregamento de uma sessão para uso. Um evento de `downloadprogress` indicando 100% **não prova** que ocorreu novo download — pode ser um evento do processo de inicialização. Agora, o projeto consulta `LanguageModel.availability(options)` e só exibe porcentagem quando o estado for `downloadable` ou `downloading`.
+
+- **`available`**: modelo já instalado; o aplicativo apresenta "Modelo local pronto" e **não mostra barra de download**.
+- **`downloadable` / `downloading`**: o aplicativo informa que o Chrome precisa baixar o modelo local e mostra progresso real. Isso normalmente ocorre no primeiro uso; pode ocorrer novamente se o Chrome apagar o modelo ou baixar uma atualização.
+- **`unavailable`**: o aplicativo apresenta indisponibilidade e impede o envio até resolver a configuração ou os requisitos do computador.
+
+O projeto agora **mantém uma sessão de `LanguageModel` ativa para a conversa atual** e reaproveita seu histórico nativo em `promptStreaming()`. Isso evita criar a sessão e retraduzir todas as mensagens anteriores **a cada pergunta**. É usada outra sessão quando você troca de conversa, muda idioma, configurações ou modalidade (ex.: passa a usar imagens).
+
+**Limites:** a sessão ativa fica em memória enquanto a aba permanece aberta. Ao atualizar a página, uma nova sessão precisará ser criada a partir do histórico salvo no IndexedDB, mas isso não significa baixar novamente o modelo. O Chrome poderá reduzir o contexto caso o limite de tokens seja atingido. Alterar parâmetros tem efeito na próxima resposta.
+
+A otimização não depende de `localStorage` para fingir que o modelo está instalado: o estado real vem do próprio Chrome. Testes de unidade com uma API simulada cobrem reutilização, primeira instalação e troca de conversa; para validar tempos reais, execute no navegador com o modelo já instalado.

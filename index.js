@@ -1,10 +1,10 @@
-import { AIService } from './services/aiService.js?v=chat-ui-20261229-4';
-import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-4';
-import { StorageService } from './services/storageService.js?v=chat-ui-20261229-4';
-import { renderMarkdown } from './services/markdownService.js?v=chat-ui-20261229-4';
+import { AIService } from './services/aiService.js?v=chat-ui-20261229-5';
+import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-5';
+import { StorageService } from './services/storageService.js?v=chat-ui-20261229-5';
+import { renderMarkdown } from './services/markdownService.js?v=chat-ui-20261229-5';
 
 // Assegura que o monitor de boot reconheça a versão nova do módulo.
-document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-4';
+document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-5';
 const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
@@ -93,6 +93,7 @@ function renderNavigation() {
   all.type = 'button';
   all.textContent = '⌂  Todas as conversas';
   all.addEventListener('click', () => {
+    ai.releaseSession();
     state.currentProjectId = null;
     state.currentConversationId = null;
     closeSidebar();
@@ -104,6 +105,8 @@ function renderNavigation() {
     dom['project-list'].appendChild(makeNavItem(
       project.name, '▤', state.currentProjectId === project.id,
       () => {
+        if (state.generating) return notify('Interrompa a geração antes de trocar de projeto.');
+        ai.releaseSession();
         state.currentProjectId = project.id;
         state.currentConversationId = null;
         closeSidebar();
@@ -129,6 +132,7 @@ function renderNavigation() {
       chat.title, '▱', state.currentConversationId === chat.id,
       () => {
         if (state.generating) return notify('Interrompa a resposta antes de mudar de conversa.');
+        if (state.currentConversationId !== chat.id) ai.releaseSession();
         state.currentConversationId = chat.id;
         state.currentProjectId = chat.projectId ?? null;
         clearPendingImages();
@@ -318,6 +322,7 @@ function confirmAction(title, description, action) {
 function removeConversation(chat) {
   if (state.generating) return notify('Interrompa a geração antes de excluir.');
   confirmAction('Excluir conversa?', 'A conversa “' + chat.title + '” e todas as imagens dela serão apagadas deste navegador. Essa ação não pode ser desfeita.', async () => {
+    if (state.currentConversationId === chat.id) ai.releaseSession();
     await storage.deleteConversation(chat.id);
     state.conversations = state.conversations.filter((item) => item.id !== chat.id);
     if (state.currentConversationId === chat.id) state.currentConversationId = null;
@@ -329,6 +334,7 @@ function removeProject(project) {
   if (state.generating) return notify('Interrompa a geração antes de excluir.');
   const children = state.conversations.filter((chat) => chat.projectId === project.id);
   confirmAction('Excluir projeto?', 'O projeto “' + project.name + '” será excluído junto com suas ' + children.length + ' conversa(s). Esta ação é definitiva.', async () => {
+    if (state.currentProjectId === project.id) ai.releaseSession();
     for (const chat of children) await storage.deleteConversation(chat.id);
     await storage.deleteProject(project.id);
     state.projects = state.projects.filter((item) => item.id !== project.id);
@@ -342,6 +348,7 @@ function removeProject(project) {
 
 function createNewChat() {
   if (state.generating) return notify('Interrompa a geração antes de criar outra conversa.');
+  ai.releaseSession();
   clearPendingImages();
   dom.prompt.value = '';
   state.currentConversationId = null;
@@ -407,6 +414,7 @@ async function submitChat() {
 
   try {
     const result = await ai.generate({
+      conversationId: chat.id, assistantMessageId: assistantMessage.id,
       userMessage, priorMessages, settings, signal, modelPreparation,
       onToken(value) {
         assistantMessage.text = value;
@@ -429,6 +437,7 @@ async function submitChat() {
     // Evita bloquear a resposta apenas porque a escrita local ficou sem espaço.
     try { await saveChat(chat); } catch (error) { notify('Resposta exibida, mas não salva: ' + error.message, 0); }
   } catch (error) {
+    ai.releaseSession();
     assistantMessage.partial = error.name === 'AbortError' || signal.aborted;
     assistantMessage.error = !assistantMessage.partial;
     if (!assistantMessage.text.trim()) assistantMessage.text = assistantMessage.partial
@@ -441,9 +450,9 @@ async function submitChat() {
     delete assistantMessage.progress;
     state.generating = false;
     state.abortController = null;
-    ai.abort();
-    const check = await ai.checkRequirements();
-    updateStatus(check.text, check.ready);
+    // Não destruímos a sessão após uma resposta bem-sucedida:
+    // ela já contém o contexto e será reutilizada na próxima pergunta.
+    updateStatus('Modelo local pronto', true);
     renderAll();
   }
 }
@@ -559,6 +568,7 @@ function initializeEvents() {
     const project = { id: generateId(), name, createdAt: date, updatedAt: date };
     try {
       await storage.saveProject(project);
+      ai.releaseSession();
       state.projects.push(project);
       state.currentProjectId = project.id;
       state.currentConversationId = null;
@@ -605,6 +615,9 @@ async function main() {
   state.capabilities = result.ready ? await ai.getParameterCapabilities() : { numeric: false };
   updateSettingsUI();
   updateStatus(result.text, result.ready);
+  if (result.ready && result.availability !== 'available') {
+    notify('Primeiro uso: o Chrome precisa baixar o modelo local. Depois de instalado, normalmente não será necessário repetir o download (exceto após atualizações ou remoção dos dados).', 0);
+  }
   document.documentElement.dataset.chatAppInitialized = 'true';
 }
 

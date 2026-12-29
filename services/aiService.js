@@ -116,6 +116,7 @@ export class AIService {
       }).then((temporarySession) => {
         temporarySession.destroy();
         this.needsDownload = false;
+        this.preparationPromise = null;
         onStatus('Download concluído. Preparando sua resposta…');
       }).catch((error) => {
         this.preparationPromise = null;
