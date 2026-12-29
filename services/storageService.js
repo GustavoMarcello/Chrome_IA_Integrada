@@ -86,7 +86,7 @@ export class StorageService {
         type: image.type,
         dataUrl: await this.blobAsDataUrl(image.blob)
       })))
-    }));
+    });
     const chats = await Promise.all(conversations.map(async (chat) => ({
       ...chat,
       messages: await Promise.all(chat.messages.map(serializeMessage))
