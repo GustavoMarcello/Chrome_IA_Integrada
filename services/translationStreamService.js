@@ -134,7 +134,7 @@ export function removeDuplicateTranslation(input, { allowTranslation = false, st
     const a = clean(before);
     const b = clean(after);
     if (a.length < 60) continue;
-    if (streaming && !b) return before;
+    if (!b) return before; // Remove um cabeçalho solto no fim da resposta.
     if (b.length >= 20 && a.startsWith(b.slice(0, Math.min(b.length, 75)))) return before;
     // Não mascarar uma seção distinta, mesmo que seja titulada Tradução.
   }
