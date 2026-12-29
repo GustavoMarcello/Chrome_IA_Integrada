@@ -453,6 +453,10 @@ async function submitChat() {
     // Não destruímos a sessão após uma resposta bem-sucedida:
     // ela já contém o contexto e será reutilizada na próxima pergunta.
     updateStatus('Modelo local pronto', true);
+    if (!assistantMessage.error && !assistantMessage.partial &&
+        dom.notice.textContent.startsWith('Primeiro uso:')) {
+      notify('', 0);
+    }
     renderAll();
   }
 }

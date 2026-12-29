@@ -1,5 +1,5 @@
-import { LanguageService } from './languageService.js?v=chat-ui-20261229-4';
-import { SentenceBuffer, ProgressiveTranslation } from './translationStreamService.js?v=chat-ui-20261229-4';
+import { LanguageService } from './languageService.js?v=chat-ui-20261229-5';
+import { SentenceBuffer, ProgressiveTranslation } from './translationStreamService.js?v=chat-ui-20261229-5';
 
 export function buildSystemInstruction({ language, answerLength = 'short', translateOutput = false }) {
   const lengthRules = {
