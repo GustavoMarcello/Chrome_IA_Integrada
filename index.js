@@ -1,10 +1,10 @@
-import { AIService } from './services/aiService.js?v=chat-ui-20261229-5';
-import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-5';
-import { StorageService } from './services/storageService.js?v=chat-ui-20261229-5';
-import { renderMarkdown } from './services/markdownService.js?v=chat-ui-20261229-5';
+import { AIService } from './services/aiService.js?v=chat-ui-20261229-6';
+import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-6';
+import { StorageService } from './services/storageService.js?v=chat-ui-20261229-6';
+import { renderMarkdown } from './services/markdownService.js?v=chat-ui-20261229-6';
 
 // Assegura que o monitor de boot reconheça a versão nova do módulo.
-document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-5';
+document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-6';
 const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',

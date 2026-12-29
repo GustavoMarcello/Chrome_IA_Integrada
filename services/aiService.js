@@ -1,5 +1,5 @@
-import { LanguageService } from './languageService.js?v=chat-ui-20261229-5';
-import { SentenceBuffer, ProgressiveTranslation } from './translationStreamService.js?v=chat-ui-20261229-5';
+import { LanguageService } from './languageService.js?v=chat-ui-20261229-6';
+import { SentenceBuffer, ProgressiveTranslation, StreamAccumulator, removeDuplicateTranslation } from './translationStreamService.js?v=chat-ui-20261229-6';
 
 export function buildSystemInstruction({ language, answerLength = 'short', translateOutput = false }) {
   const lengthRules = {
@@ -8,14 +8,15 @@ export function buildSystemInstruction({ language, answerLength = 'short', trans
     detailed: 'Provide thorough detail when useful, using readable sections, examples and explanations without needless repetition.'
   };
   const formatRule = translateOutput
-    ? 'Your response will be translated sentence by sentence to another language. Write normal plain-text sentences with correct punctuation. Do not use Markdown markers such as **, #, backticks or inline code fences, as those will be broken by translation. Use a short numbered list only when necessary.'
-    : 'You may use simple Markdown (short headings, bullets, bold or code blocks) only when it makes the answer easier to read. Do not over-format.';
+    ? 'Write plain, natural sentences with normal punctuation. Avoid Markdown markers such as **, # and backticks. Do not include a second version of the answer.'
+    : 'You may use simple Markdown (short headings, bullets, bold or code blocks) only when it helps readability. Do not over-format.';
   return [
     'You are a helpful local AI assistant. Continue the conversation using the previous messages as context.',
     'Respond in ' + language + '.',
     lengthRules[answerLength] || lengthRules.short,
     'If the user explicitly asks for step-by-step instructions, full source code, or a detailed explanation, prioritize completing that request rather than rigidly limiting length.',
     'Do not invent facts, URLs, citations or capabilities.',
+    'Give exactly one answer. Do not repeat paragraphs, do not append a translation, and do not add sections labeled Translation, Tradução, Translated version, or similar unless the user explicitly requested a translation.',
     formatRule
   ].join(' ');
 }
@@ -353,6 +354,8 @@ export class AIService {
           )
         : null;
 
+      const accumulator = new StreamAccumulator();
+      const wantsTranslation = /\b(translate|translation|traduza|traduzir|tradução|traducao|traduce|traducción)\b/i.test(original);
       let response = '';
       const stream = this.session.promptStreaming(
         [{ role: 'user', content: promptParts }], { signal }
@@ -360,21 +363,32 @@ export class AIService {
       for await (const chunk of stream) {
         if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
         if (progressive?.error) throw progressive.error;
-        response += chunk;
+        // Diferentes versões da API podem fornecer deltas ou snapshots.
+        // Trabalhar com o incremento evita concatenar o texto inteiro repetidamente.
+        const delta = accumulator.push(chunk);
+        response = accumulator.text;
+        if (!delta) continue;
         if (progressive) {
-          for (const sentence of sentenceBuffer.push(chunk)) progressive.enqueue(sentence);
+          for (const sentence of sentenceBuffer.push(delta)) progressive.enqueue(sentence);
         } else {
-          onToken(response, true);
+          onToken(removeDuplicateTranslation(response, { allowTranslation: wantsTranslation, streaming: true }), true);
         }
       }
       if (!response.trim()) throw new Error('O modelo não retornou resposta.');
 
-      let finalText = response;
+      // Alguns modelos pequenos anexam uma segunda cópia precedida por
+      // "Tradução:" mesmo sem o usuário solicitar tradução.
+      const finalSource = removeDuplicateTranslation(response, {
+        allowTranslation: wantsTranslation, streaming: false
+      });
+      let finalText = finalSource;
       if (progressive) {
         const remainder = sentenceBuffer.flush();
         if (remainder.trim()) progressive.enqueue(remainder);
         onStatus('Concluindo a tradução…');
-        finalText = await progressive.finish();
+        finalText = removeDuplicateTranslation(await progressive.finish(), {
+          allowTranslation: wantsTranslation, streaming: false
+        });
       }
       if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
       onToken(finalText, true);
@@ -388,7 +402,7 @@ export class AIService {
       };
       return {
         text: finalText,
-        modelText: response,
+        modelText: finalSource,
         modelLanguage: targetLanguage,
         detectedLanguage,
         samplingApplied: this.extensionParams ? 'numeric' :

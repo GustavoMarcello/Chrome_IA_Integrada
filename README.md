@@ -227,3 +227,11 @@ O projeto agora **mantém uma sessão de `LanguageModel` ativa para a conversa a
 **Limites:** a sessão ativa fica em memória enquanto a aba permanece aberta. Ao atualizar a página, uma nova sessão precisará ser criada a partir do histórico salvo no IndexedDB, mas isso não significa baixar novamente o modelo. O Chrome poderá reduzir o contexto caso o limite de tokens seja atingido. Alterar parâmetros tem efeito na próxima resposta.
 
 A otimização não depende de `localStorage` para fingir que o modelo está instalado: o estado real vem do próprio Chrome. Testes de unidade com uma API simulada cobrem reutilização, primeira instalação e troca de conversa; para validar tempos reais, execute no navegador com o modelo já instalado.
+
+## 🧹 Correção de respostas repetidas
+
+O aplicativo normaliza os fragmentos do `promptStreaming()` para não concatenar repetidamente snapshots completos. Além disso, a instrução interna do modelo pede apenas **uma resposta**, sem acrescentar seções "Tradução:" não solicitadas.
+
+Quando a saída contém uma seção "Tradução:" que repete claramente o texto anterior, a aplicação suprime a segunda cópia. O filtro é conservador: não remove conteúdo quando a tradução foi explicitamente solicitada pelo usuário ou quando o texto posterior é diferente.
+
+Os novos testes verificam streaming incremental, streaming acumulado e o caso de repetição exibido na captura de tela.

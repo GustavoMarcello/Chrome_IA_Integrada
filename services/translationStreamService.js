@@ -85,3 +85,58 @@ export class ProgressiveTranslation {
     return this.text.trimEnd();
   }
 }
+
+/**
+ * A versão atual da Prompt API entrega incrementos, mas builds antigos
+ * devolveram snapshots acumulados. Aceitamos ambos sem duplicar a saída.
+ */
+export class StreamAccumulator {
+  constructor() {
+    this.text = '';
+    this.mode = 'unknown';
+  }
+
+  push(chunk) {
+    const value = String(chunk ?? '');
+    if (!value) return '';
+    if (this.text.length >= 3 && value.startsWith(this.text) && value.length > this.text.length) {
+      const delta = value.slice(this.text.length);
+      this.text = value;
+      this.mode = 'snapshot';
+      return delta;
+    }
+    if (this.mode === 'snapshot' && this.text.length >= 3 && this.text.startsWith(value)) return '';
+    this.text += value;
+    if (this.mode === 'snapshot') this.mode = 'delta';
+    return value;
+  }
+}
+
+/** Restringe o filtro a uma seção de tradução claramente repetida.
+ * Não apaga conteúdo apenas por existir a palavra "tradução".
+ */
+export function removeDuplicateTranslation(input, { allowTranslation = false, streaming = false } = {}) {
+  const text = String(input ?? '');
+  if (allowTranslation || text.length < 85) return text;
+
+  // A marcação precisa estar sozinha em uma linha; uma explicação normal
+  // como "Tradução: é o processo..." não é tratada como duplicação.
+  const label = /(?:^|\n)[ \t]*(?:(?:-{3,}|_{3,})[ \t]*\n[ \t]*)?(?:\*\*)?(?:tradução|traducao|translation|translated version)(?:\*\*)?[ \t]*:[ \t]*(?:\n|$)/gim;
+  let match;
+  while ((match = label.exec(text)) !== null) {
+    const before = text.slice(0, match.index).replace(/[ \t\r\n-]+$/, '').trim();
+    const after = text.slice(match.index + match[0].length).trim();
+    if (before.length < 70) continue;
+    const clean = (value) => value.toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\*_#`~\[\](){}:;.,!?–—-]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    const a = clean(before);
+    const b = clean(after);
+    if (a.length < 60) continue;
+    if (streaming && !b) return before;
+    if (b.length >= 20 && a.startsWith(b.slice(0, Math.min(b.length, 75)))) return before;
+    // Não mascarar uma seção distinta, mesmo que seja titulada Tradução.
+  }
+  return text;
+}
