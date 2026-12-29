@@ -1,5 +1,5 @@
-import { LanguageService } from './languageService.js?v=chat-ui-20261229-6';
-import { SentenceBuffer, ProgressiveTranslation, StreamAccumulator, removeDuplicateTranslation } from './translationStreamService.js?v=chat-ui-20261229-6';
+import { LanguageService } from './languageService.js?v=chat-ui-20261229-7';
+import { SentenceBuffer, ProgressiveTranslation, StreamAccumulator, removeDuplicateTranslation } from './translationStreamService.js?v=chat-ui-20261229-7';
 
 export function buildSystemInstruction({ language, answerLength = 'short', translateOutput = false }) {
   const lengthRules = {
@@ -29,6 +29,23 @@ export const SAMPLING_MODES = [
 export function approximateSampling(temperature) {
   const value = Math.max(0, Math.min(2, Number(temperature) || 0));
   return SAMPLING_MODES[Math.round(value / 2 * (SAMPLING_MODES.length - 1))];
+}
+
+/** Apenas turnos completos devem integrar initialPrompts e a sessão em cache. */
+export function selectCompletedTurns(messages) {
+  const completed = [];
+  let pending = null;
+  for (const item of messages || []) {
+    if (item.role === 'user') {
+      pending = item;
+    } else if (item.role === 'assistant' && pending) {
+      if (!item.error && !item.partial && typeof item.text === 'string' && item.text.trim()) {
+        completed.push(pending, item);
+      }
+      pending = null;
+    }
+  }
+  return completed;
 }
 
 export function selectRecentContext(messages, maxCharacters = 14000, maxMessages = 24) {
@@ -187,16 +204,48 @@ export class AIService {
     return { options, availability, samplingEnabled };
   }
 
-  async generate({
+  async generate(request) {
+    let emitted = false;
+    const track = (value, ...extra) => {
+      if (typeof value === 'string' && value.trim()) emitted = true;
+      request.onToken(value, ...extra);
+    };
+    try {
+      return await this.generateOnce({ ...request, onToken: track });
+    } catch (error) {
+      const generic = error?.name === 'UnknownError' ||
+        /other generic failures occurred/i.test(error?.message || '');
+      if (!generic || request.signal?.aborted || emitted) throw error;
+      // Chromium pode falhar ao executar uma sessão de modelo sem mensagem
+      // específica. Recriamos a sessão UMA vez, com menos histórico.
+      this.releaseSession();
+      request.onStatus('O Chrome interrompeu a geração. Recuperando a sessão local…');
+      try {
+        return await this.generateOnce({ ...request, onToken: track, compactHistory: true });
+      } catch (retryError) {
+        if (retryError?.name === 'UnknownError') {
+          throw new Error('O modelo local do Chrome falhou novamente. Abra chrome://on-device-internals para verificar o diagnóstico e tente recarregar a página.');
+        }
+        throw retryError;
+      }
+    }
+  }
+
+  async generateOnce({
     conversationId, assistantMessageId, userMessage, priorMessages, settings,
-    signal, onToken, onStatus, modelPreparation
+    signal, onToken, onStatus, modelPreparation, compactHistory = false, conversationLanguage
   }) {
     if (!('LanguageModel' in globalThis)) throw new Error('Prompt API indisponível.');
 
     try {
       const original = userMessage.text ||
         (userMessage.images?.length ? 'Descreva esta imagem e ajude com ela.' : '');
-      const detectedLanguage = await this.languages.detect(original);
+      const lastKnownLanguage = [...priorMessages].reverse().find(
+        (m) => m.role === 'user' && m.language
+      )?.language;
+      const detectedLanguage = await this.languages.detect(original, {
+        previousLanguage: lastKnownLanguage || conversationLanguage
+      });
       let targetLanguage = this.languages.modelLanguage(detectedLanguage);
 
       if (targetLanguage !== 'en' &&
@@ -245,7 +294,8 @@ export class AIService {
         temperature: settings.temperature, topK: settings.topK,
         answerLength: settings.answerLength || 'short'
       });
-      const reuse = this.canReuseSession({ conversationId, configKey, priorMessages });
+      const reuse = !compactHistory &&
+        this.canReuseSession({ conversationId, configKey, priorMessages });
       let samplingEnabled = Boolean(this.sessionRecord?.samplingEnabled);
 
       if (reuse) {
@@ -253,7 +303,11 @@ export class AIService {
       } else {
         // Carregar o histórico só quando mudam as configurações, a conversa ou a modalidade.
         this.releaseSession();
-        const recent = selectRecentContext(priorMessages);
+        const recent = selectRecentContext(
+          selectCompletedTurns(priorMessages),
+          compactHistory ? 5000 : 14000,
+          compactHistory ? 8 : 24
+        );
         const history = [];
         let historicImages = 0;
         for (const message of recent) {

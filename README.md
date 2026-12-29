@@ -235,3 +235,16 @@ O aplicativo normaliza os fragmentos do `promptStreaming()` para não concatenar
 Quando a saída contém uma seção "Tradução:" que repete claramente o texto anterior, a aplicação suprime a segunda cópia. O filtro é conservador: não remove conteúdo quando a tradução foi explicitamente solicitada pelo usuário ou quando o texto posterior é diferente.
 
 Os novos testes verificam streaming incremental, streaming acumulado e o caso de repetição exibido na captura de tela.
+
+
+## 🗣️ Correção de idioma em perguntas curtas
+
+O Language Detector API do Chrome pode errar em frases curtas. Nesta versão, o idioma é decidido combinando sinais linguísticos do texto e o idioma anterior da conversa, em vez de confiar apenas na classificação isolada do último input.
+
+- "preciso encontrar uma roupa para o fim de ano" → português
+- "virada de ano mano" → português, mesmo com classificação incorreta para espanhol
+- "sou homem" → português, preservando o contexto
+- "hola, quiero ropa" → espanhol quando a mudança de idioma é explícita
+- "how can I become a better engineer?" → inglês
+
+A aplicação também ignora turnos com erros ao reconstruir o histórico do modelo e, para erros genéricos do Chrome antes de qualquer texto ser exibido, tenta uma única recuperação da sessão usando um contexto menor. O histórico salvo no IndexedDB permanece intacto. Se a geração já começou, **não** tenta novamente para evitar respostas duplicadas. Se persistir, consulte \`chrome://on-device-internals\`.

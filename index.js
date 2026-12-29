@@ -1,10 +1,10 @@
-import { AIService } from './services/aiService.js?v=chat-ui-20261229-6';
-import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-6';
-import { StorageService } from './services/storageService.js?v=chat-ui-20261229-6';
-import { renderMarkdown } from './services/markdownService.js?v=chat-ui-20261229-6';
+import { AIService, selectCompletedTurns } from './services/aiService.js?v=chat-ui-20261229-7';
+import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-7';
+import { StorageService } from './services/storageService.js?v=chat-ui-20261229-7';
+import { renderMarkdown } from './services/markdownService.js?v=chat-ui-20261229-7';
 
 // Assegura que o monitor de boot reconheça a versão nova do módulo.
-document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-6';
+document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-7';
 const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
@@ -385,7 +385,7 @@ async function submitChat() {
   const modelPreparation = ai.prepareModel((message) => updateStatus(message));
   languages.preparePortuguesePair(text, (message) => updateStatus(message));
   const chat = currentConversation() || makeConversation();
-  const priorMessages = chat.messages.filter((message) => message.role === 'user' || (message.role === 'assistant' && !message.error));
+  const priorMessages = selectCompletedTurns(chat.messages);
   const userMessage = {
     id: generateId(), role: 'user', text, images, createdAt: now()
   };
@@ -414,7 +414,8 @@ async function submitChat() {
 
   try {
     const result = await ai.generate({
-      conversationId: chat.id, assistantMessageId: assistantMessage.id,
+      conversationId: chat.id, conversationLanguage: chat.language,
+      assistantMessageId: assistantMessage.id,
       userMessage, priorMessages, settings, signal, modelPreparation,
       onToken(value) {
         assistantMessage.text = value;
@@ -434,6 +435,7 @@ async function submitChat() {
     assistantMessage.samplingApplied = result.samplingApplied;
     assistantMessage.language = result.detectedLanguage;
     userMessage.language = result.detectedLanguage;
+    chat.language = result.detectedLanguage;
     // Evita bloquear a resposta apenas porque a escrita local ficou sem espaço.
     try { await saveChat(chat); } catch (error) { notify('Resposta exibida, mas não salva: ' + error.message, 0); }
   } catch (error) {
