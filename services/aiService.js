@@ -51,21 +51,32 @@ export class AIService {
   constructor(languageService = new LanguageService()) {
     this.languages = languageService;
     this.session = null;
+    this.sessionRecord = null;
     this.extensionParams = null;
     this.isExtension = Boolean(globalThis.chrome?.runtime?.id);
     this.needsDownload = false;
     this.preparationPromise = null;
   }
 
+  releaseSession() {
+    const previous = this.session;
+    this.session = null;
+    this.sessionRecord = null;
+    try { previous?.destroy(); } catch { /* Sessão já encerrada */ }
+  }
+
   async checkRequirements() {
     if (!globalThis.isSecureContext) return {
-      ready: false,
-      text: 'Use http://localhost:8080 (ou HTTPS). O modelo exige contexto seguro.'
+      ready: false, availability: 'unavailable',
+      text: 'Use http://localhost:8080 ou HTTPS para acessar a IA local.'
     };
     if (!('LanguageModel' in globalThis)) return {
-      ready: false,
+      ready: false, availability: 'unavailable',
       text: 'Prompt API não encontrada. Ative chrome://flags/#prompt-api e reinicie o Chrome.'
     };
+    if (this.session) {
+      return { ready: true, availability: 'available', text: 'Modelo local pronto' };
+    }
     try {
       const availability = await LanguageModel.availability({
         expectedInputs: [{ type: 'text', languages: ['en'] }],
@@ -74,36 +85,42 @@ export class AIService {
       this.needsDownload = availability === 'downloadable' || availability === 'downloading';
       return {
         ready: availability !== 'unavailable',
-        text: availability === 'available' ? 'Modelo local pronto' :
-          availability === 'unavailable' ? 'Modelo indisponível neste computador' :
-          'Modelo ' + availability + ' — o download pode começar no primeiro envio'
+        availability,
+        text: availability === 'available'
+          ? 'Modelo local instalado e pronto'
+          : availability === 'unavailable'
+            ? 'Modelo indisponível neste computador'
+            : 'Primeiro uso: o Chrome precisa baixar o modelo de IA local. Depois, normalmente será reutilizado sem novo download.'
       };
     } catch (error) {
-      return { ready: false, text: 'Falha ao consultar modelo: ' + error.message };
+      return { ready: false, availability: 'unavailable',
+        text: 'Falha ao verificar o modelo: ' + error.message };
     }
   }
 
   prepareModel(onStatus = () => {}) {
-    // Começa a criação no clique do usuário: o Chrome exige ativação do usuário
-    // para iniciar o primeiro download, antes de operações assíncronas de storage/tradução.
-    if (!this.needsDownload) return Promise.resolve();
+    // Somente iniciar download antecipado se o Chrome realmente indicou
+    // que o modelo ainda não está pronto. Iniciar no clique do usuário.
+    if (!this.needsDownload || this.session) return Promise.resolve();
     if (!this.preparationPromise) {
+      onStatus('Primeiro uso: preparando o download do modelo local. Nos próximos usos, normalmente não será necessário.');
       this.preparationPromise = LanguageModel.create({
         expectedInputs: [{ type: 'text', languages: ['en'] }],
         expectedOutputs: [{ type: 'text', languages: ['en'] }],
         monitor(monitor) {
           monitor.addEventListener('downloadprogress', (event) => {
-            onStatus('Baixando modelo local: ' + Math.round(event.loaded * 100) + '%');
+            const percent = Math.round(event.loaded * 100);
+            onStatus('Primeiro download do modelo local: ' + percent + '%');
           });
         }
-      }).then((session) => {
-        session.destroy();
+      }).then((temporarySession) => {
+        temporarySession.destroy();
         this.needsDownload = false;
+        onStatus('Download concluído. Preparando sua resposta…');
       }).catch((error) => {
         this.preparationPromise = null;
         throw error;
       });
-      // Evita rejeição não tratada antes de generate() aguardar o resultado.
       this.preparationPromise.catch(() => {});
     }
     return this.preparationPromise;
@@ -132,126 +149,194 @@ export class AIService {
     return { samplingMode: approximateSampling(settings.temperature) };
   }
 
-  async generate({ userMessage, priorMessages, settings, signal, onToken, onStatus, modelPreparation }) {
-    if (!('LanguageModel' in globalThis)) throw new Error('Prompt API indisponível.');
-    const original = userMessage.text || (userMessage.images?.length ? 'Descreva esta imagem e ajude com ela.' : '');
-    const detectedLanguage = await this.languages.detect(original);
-    let targetLanguage = this.languages.modelLanguage(detectedLanguage);
-    if (targetLanguage !== 'en') {
-      try {
-        const directOptions = {
-          expectedInputs: [
-            { type: 'text', languages: ['en', targetLanguage] },
-            ...(userMessage.images?.length || priorMessages.some(m => m.images?.length) ? [{ type: 'image' }] : [])
-          ],
-          expectedOutputs: [{ type: 'text', languages: [targetLanguage] }]
-        };
-        if (await LanguageModel.availability(directOptions) === 'unavailable') {
-          targetLanguage = 'en';
-        }
-      } catch {
-        targetLanguage = 'en';
-      }
-    }
-    if (modelPreparation) await modelPreparation;
-    const translateStatus = (text) => onStatus(text);
-    const question = detectedLanguage === targetLanguage
-      ? original
-      : await this.languages.translate(original, detectedLanguage, targetLanguage, translateStatus, signal);
+  canReuseSession({ conversationId, configKey, priorMessages }) {
+    if (!this.session || !this.sessionRecord || !conversationId) return false;
+    const lastAssistant = [...priorMessages].reverse().find((m) => m.role === 'assistant');
+    return this.sessionRecord.conversationId === conversationId
+      && this.sessionRecord.configKey === configKey
+      && this.sessionRecord.messageCount === priorMessages.length
+      && this.sessionRecord.lastAssistantId === lastAssistant?.id;
+  }
 
-    userMessage.modelText = question;
-    userMessage.modelLanguage = targetLanguage;
-
-    const recent = selectRecentContext(priorMessages);
-    const history = [];
-    // Reaproveita até duas imagens recentes; o restante fica no histórico visual e textual.
-    let historicImages = 0;
-    for (const message of recent) {
-      if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
-      const text = await this.languages.translateHistoricalMessage(message, targetLanguage, translateStatus, signal);
-      if (!text && !message.images?.length) continue;
-      const parts = [{ type: 'text', value: text || 'Image attached.' }];
-      if (message.role === 'user' && historicImages < 2) {
-        for (const image of (message.images || [])) {
-          if (historicImages >= 2) break;
-          parts.push({ type: 'image', value: image.blob });
-          historicImages++;
-        }
-      }
-      history.push({ role: message.role, content: parts.length === 1 ? parts[0].value : parts });
-    }
-
-    const hasImages = Boolean(userMessage.images?.length || historicImages);
-    const expectedInputs = [{ type: 'text', languages: targetLanguage === 'en' ? ['en'] : ['en', targetLanguage] }];
-    if (hasImages) expectedInputs.push({ type: 'image' });
-    const expectedOutputs = [{ type: 'text', languages: [targetLanguage] }];
-    const baseOptions = { expectedInputs, expectedOutputs };
+  async chooseOptions(baseOptions, settings) {
     const sampling = this.getSamplingOptions(settings);
-
-    let availabilityOptions = { ...baseOptions, ...sampling };
+    let options = { ...baseOptions, ...sampling };
     let samplingEnabled = true;
+    let availability;
     try {
-      const availability = await LanguageModel.availability(availabilityOptions);
-      if (availability === 'unavailable' && !this.extensionParams) {
-        availabilityOptions = baseOptions;
+      availability = await LanguageModel.availability(options);
+      if (availability === 'unavailable' && this.extensionParams) {
+        throw new Error('O modelo ou os parâmetros configurados estão indisponíveis.');
+      }
+      if (availability === 'unavailable') {
+        options = baseOptions;
         samplingEnabled = false;
-      } else if (availability === 'unavailable') {
-        throw new Error('Modelo ou idioma indisponível. Confira os requisitos e as flags.');
+        availability = await LanguageModel.availability(options);
       }
     } catch (error) {
       if (this.extensionParams) throw error;
-      availabilityOptions = baseOptions;
+      options = baseOptions;
       samplingEnabled = false;
+      availability = await LanguageModel.availability(options);
     }
+    if (availability === 'unavailable') {
+      throw new Error('O Chrome não oferece este modelo para o idioma ou modalidade da mensagem.');
+    }
+    return { options, availability, samplingEnabled };
+  }
 
-    const initialPrompts = [
-      {
-        role: 'system',
-        content: buildSystemInstruction({
-          language: this.languages.label(targetLanguage),
-          answerLength: settings.answerLength || 'short',
-          translateOutput: detectedLanguage !== targetLanguage
-        })
-      },
-      ...history
-    ];
-
-    const promptParts = [{ type: 'text', value: question }];
-    for (const image of userMessage.images || []) promptParts.push({ type: 'image', value: image.blob });
-    let response = '';
+  async generate({
+    conversationId, assistantMessageId, userMessage, priorMessages, settings,
+    signal, onToken, onStatus, modelPreparation
+  }) {
+    if (!('LanguageModel' in globalThis)) throw new Error('Prompt API indisponível.');
 
     try {
-      onStatus('Preparando modelo local…');
-      const options = {
-        ...availabilityOptions,
-        initialPrompts,
-        signal,
-        monitor(monitor) {
-          monitor.addEventListener('downloadprogress', (event) => {
-            onStatus('Baixando modelo: ' + Math.round(event.loaded * 100) + '%');
-          });
+      const original = userMessage.text ||
+        (userMessage.images?.length ? 'Descreva esta imagem e ajude com ela.' : '');
+      const detectedLanguage = await this.languages.detect(original);
+      let targetLanguage = this.languages.modelLanguage(detectedLanguage);
+
+      if (targetLanguage !== 'en' &&
+          !(this.sessionRecord?.conversationId === conversationId &&
+            this.sessionRecord.targetLanguage === targetLanguage)) {
+        try {
+          const directOptions = {
+            expectedInputs: [
+              { type: 'text', languages: ['en', targetLanguage] },
+              ...(userMessage.images?.length || priorMessages.some((m) => m.images?.length)
+                ? [{ type: 'image' }] : [])
+            ],
+            expectedOutputs: [{ type: 'text', languages: [targetLanguage] }]
+          };
+          if (await LanguageModel.availability(directOptions) === 'unavailable') targetLanguage = 'en';
+        } catch {
+          targetLanguage = 'en';
         }
-      };
-      try {
-        this.session = await LanguageModel.create(options);
-      } catch (error) {
-        if (error.name !== 'QuotaExceededError' || history.length < 2) throw error;
-        // Conversas grandes continuam no IndexedDB; reduz-se só o contexto do modelo.
-        onStatus('Ajustando histórico ao limite de contexto do modelo…');
-        this.session = await LanguageModel.create({
-          ...options,
-          initialPrompts: [initialPrompts[0], ...history.slice(-Math.floor(history.length / 2))]
-        });
       }
+
+      if (modelPreparation) await modelPreparation;
       if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
 
+      const translateStatus = (message) => onStatus(message);
+      const question = detectedLanguage === targetLanguage
+        ? original
+        : await this.languages.translate(
+            original, detectedLanguage, targetLanguage, translateStatus, signal
+          );
+      userMessage.modelText = question;
+      userMessage.modelLanguage = targetLanguage;
+
+      const hasImages = Boolean(
+        userMessage.images?.length || priorMessages.some((message) => message.images?.length)
+      );
+      const expectedInputs = [
+        { type: 'text', languages: targetLanguage === 'en' ? ['en'] : ['en', targetLanguage] }
+      ];
+      if (hasImages) expectedInputs.push({ type: 'image' });
+      const baseOptions = {
+        expectedInputs,
+        expectedOutputs: [{ type: 'text', languages: [targetLanguage] }]
+      };
+      const configKey = JSON.stringify({
+        targetLanguage, hasImages,
+        temperature: settings.temperature, topK: settings.topK,
+        answerLength: settings.answerLength || 'short'
+      });
+      const reuse = this.canReuseSession({ conversationId, configKey, priorMessages });
+      let samplingEnabled = Boolean(this.sessionRecord?.samplingEnabled);
+
+      if (reuse) {
+        onStatus('Continuando conversa com o modelo já carregado…');
+      } else {
+        // Carregar o histórico só quando mudam as configurações, a conversa ou a modalidade.
+        this.releaseSession();
+        const recent = selectRecentContext(priorMessages);
+        const history = [];
+        let historicImages = 0;
+        for (const message of recent) {
+          if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+          const text = await this.languages.translateHistoricalMessage(
+            message, targetLanguage, translateStatus, signal
+          );
+          if (!text && !message.images?.length) continue;
+          const parts = [{ type: 'text', value: text || 'Image attached.' }];
+          if (message.role === 'user' && historicImages < 2) {
+            for (const image of (message.images || [])) {
+              if (historicImages >= 2) break;
+              parts.push({ type: 'image', value: image.blob });
+              historicImages++;
+            }
+          }
+          history.push({ role: message.role, content: parts.length === 1 ? parts[0].value : parts });
+        }
+        const { options: modelOptions, availability, samplingEnabled: enabled } =
+          await this.chooseOptions(baseOptions, settings);
+        samplingEnabled = enabled;
+        const requiresDownload = availability === 'downloadable' || availability === 'downloading';
+        if (requiresDownload) {
+          onStatus('O Chrome precisa baixar recursos do modelo local. Normalmente isso só acontece no primeiro uso ou após atualizações.');
+        } else {
+          onStatus('Modelo já instalado. Abrindo sessão da conversa…');
+        }
+
+        const system = {
+          role: 'system',
+          content: buildSystemInstruction({
+            language: this.languages.label(targetLanguage),
+            answerLength: settings.answerLength || 'short',
+            translateOutput: detectedLanguage !== targetLanguage
+          })
+        };
+        const options = {
+          ...modelOptions,
+          initialPrompts: [system, ...history],
+          // Não vincular o sinal de uma única mensagem à sessão persistente.
+          ...(requiresDownload ? {
+            monitor(monitor) {
+              monitor.addEventListener('downloadprogress', (event) => {
+                onStatus('Baixando recursos do modelo: ' + Math.round(event.loaded * 100) + '%');
+              });
+            }
+          } : {})
+        };
+        try {
+          this.session = await LanguageModel.create(options);
+        } catch (error) {
+          if (error.name === 'QuotaExceededError' && history.length > 1) {
+            onStatus('Ajustando o histórico ao limite de memória do modelo…');
+            this.session = await LanguageModel.create({
+              ...options,
+              initialPrompts: [system, ...history.slice(-Math.floor(history.length / 2))]
+            });
+          } else if (!this.extensionParams && modelOptions.samplingMode && error.name === 'TypeError') {
+            samplingEnabled = false;
+            const fallback = { ...options };
+            delete fallback.samplingMode;
+            this.session = await LanguageModel.create(fallback);
+          } else {
+            throw error;
+          }
+        }
+        if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+        this.needsDownload = false;
+        this.sessionRecord = {
+          conversationId, targetLanguage, configKey,
+          messageCount: priorMessages.length, lastAssistantId:
+            [...priorMessages].reverse().find((m) => m.role === 'assistant')?.id,
+          samplingEnabled
+        };
+      }
+
+      const promptParts = [{ type: 'text', value: question }];
+      for (const image of userMessage.images || []) {
+        promptParts.push({ type: 'image', value: image.blob });
+      }
+
       const needsTranslation = detectedLanguage !== targetLanguage;
-      onStatus(needsTranslation
-        ? 'Gerando resposta e traduzindo frases…'
+      onStatus(needsTranslation ? 'Gerando e traduzindo a resposta…'
         : 'Gerando resposta em ' + this.languages.label(targetLanguage) + '…');
 
-      // O promptStreaming devolve partes em ordem. Não é possível exibir português
-      // token por token com o Gemini Nano; traduzimos cada frase assim que completa.
       const sentenceBuffer = new SentenceBuffer();
       const progressive = needsTranslation
         ? new ProgressiveTranslation(
@@ -267,6 +352,7 @@ export class AIService {
           )
         : null;
 
+      let response = '';
       const stream = this.session.promptStreaming(
         [{ role: 'user', content: promptParts }], { signal }
       );
@@ -275,15 +361,13 @@ export class AIService {
         if (progressive?.error) throw progressive.error;
         response += chunk;
         if (progressive) {
-          // Traduções são agendadas sem bloquear a leitura do modelo.
-          for (const sentence of sentenceBuffer.push(chunk)) {
-            progressive.enqueue(sentence);
-          }
+          for (const sentence of sentenceBuffer.push(chunk)) progressive.enqueue(sentence);
         } else {
           onToken(response, true);
         }
       }
       if (!response.trim()) throw new Error('O modelo não retornou resposta.');
+
       let finalText = response;
       if (progressive) {
         const remainder = sentenceBuffer.flush();
@@ -293,22 +377,28 @@ export class AIService {
       }
       if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
       onToken(finalText, true);
+
+      // A Prompt API mantém o contexto do turno no objeto de sessão.
+      // O histórico inteiro permanece salvo no IndexedDB para recarga futura.
+      this.sessionRecord = {
+        conversationId, targetLanguage, configKey,
+        messageCount: priorMessages.length + 2,
+        lastAssistantId: assistantMessageId, samplingEnabled
+      };
       return {
         text: finalText,
         modelText: response,
         modelLanguage: targetLanguage,
         detectedLanguage,
         samplingApplied: this.extensionParams ? 'numeric' :
-          samplingEnabled && this.session.samplingMode !== undefined ? 'preset' : 'default'
+          samplingEnabled ? 'preset' : 'default'
       };
-    } finally {
-      this.session?.destroy();
-      this.session = null;
+    } catch (error) {
+      // Em cancelamentos e erros, o estado da sessão pode ficar incompleto.
+      this.releaseSession();
+      throw error;
     }
   }
 
-  abort() {
-    try { this.session?.destroy(); } catch { /* modelo já finalizado */ }
-    this.session = null;
-  }
+  abort() { this.releaseSession(); }
 }
