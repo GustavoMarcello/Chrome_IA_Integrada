@@ -1,4 +1,5 @@
-import { LanguageService } from './languageService.js?v=chat-ui-20261229-2';
+import { LanguageService } from './languageService.js?v=chat-ui-20261229-3';
+import { SentenceBuffer, ProgressiveTranslation } from './translationStreamService.js?v=chat-ui-20261229-3';
 
 export const SAMPLING_MODES = [
   'most-predictable', 'predictable', 'slightly-predictable',
@@ -219,25 +220,54 @@ export class AIService {
       }
       if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
 
-      onStatus(targetLanguage === detectedLanguage ?
-        'Gerando diretamente em ' + this.languages.label(targetLanguage) + '…' :
-        'Gerando em inglês; tradução para ' + this.languages.label(detectedLanguage) + ' ao final…');
+      const needsTranslation = detectedLanguage !== targetLanguage;
+      onStatus(needsTranslation
+        ? 'Gerando resposta e traduzindo frases…'
+        : 'Gerando resposta em ' + this.languages.label(targetLanguage) + '…');
 
-      if (!this.extensionParams && samplingEnabled && this.session.samplingMode === undefined) {
-        onStatus('Modelo sem controle de samplingMode; usando configurações padrão.');
-      }
+      // O promptStreaming devolve partes em ordem. Não é possível exibir português
+      // token por token com o Gemini Nano; traduzimos cada frase assim que completa.
+      const sentenceBuffer = new SentenceBuffer();
+      const progressive = needsTranslation
+        ? new ProgressiveTranslation(
+            async (piece) => this.languages.translate(
+              piece, targetLanguage, detectedLanguage, translateStatus, signal
+            ),
+            (partial) => {
+              if (signal.aborted) return;
+              onToken(partial, true);
+              onStatus('Gerando e traduzindo resposta…');
+            },
+            signal
+          )
+        : null;
 
       const stream = this.session.promptStreaming(
         [{ role: 'user', content: promptParts }], { signal }
       );
       for await (const chunk of stream) {
         if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+        if (progressive?.error) throw progressive.error;
         response += chunk;
-        onToken(response, detectedLanguage === targetLanguage);
+        if (progressive) {
+          // Traduções são agendadas sem bloquear a leitura do modelo.
+          for (const sentence of sentenceBuffer.push(chunk)) {
+            progressive.enqueue(sentence);
+          }
+        } else {
+          onToken(response, true);
+        }
       }
       if (!response.trim()) throw new Error('O modelo não retornou resposta.');
-      const finalText = detectedLanguage === targetLanguage ? response :
-        await this.languages.translate(response, targetLanguage, detectedLanguage, translateStatus, signal);
+      let finalText = response;
+      if (progressive) {
+        const remainder = sentenceBuffer.flush();
+        if (remainder.trim()) progressive.enqueue(remainder);
+        onStatus('Concluindo a tradução…');
+        finalText = await progressive.finish();
+      }
+      if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+      onToken(finalText, true);
       return {
         text: finalText,
         modelText: response,
