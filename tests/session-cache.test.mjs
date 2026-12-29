@@ -16,6 +16,9 @@ function mockModel(initial = 'available') {
   let status = initial;
   const data = { creates: 0, destroys: 0, prompts: 0, options: [], availableCalls: 0 };
   const previous = globalThis.LanguageModel;
+  const previousSecure = globalThis.isSecureContext;
+  // Node.js não fornece isSecureContext; os testes simulam localhost seguro.
+  globalThis.isSecureContext = true;
   globalThis.LanguageModel = {
     availability: async () => {
       data.availableCalls++;
@@ -48,6 +51,8 @@ function mockModel(initial = 'available') {
     restore() {
       if (previous === undefined) delete globalThis.LanguageModel;
       else globalThis.LanguageModel = previous;
+      if (previousSecure === undefined) delete globalThis.isSecureContext;
+      else globalThis.isSecureContext = previousSecure;
     }
   };
 }
