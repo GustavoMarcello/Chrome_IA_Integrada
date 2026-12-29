@@ -389,6 +389,13 @@ export class AIService {
         promptParts.push({ type: 'image', value: image.blob });
       }
 
+      let lastDisplayed = '';
+      const publish = (value) => {
+        if (value !== lastDisplayed) {
+          lastDisplayed = value;
+          onToken(value, true);
+        }
+      };
       const needsTranslation = detectedLanguage !== targetLanguage;
       onStatus(needsTranslation ? 'Gerando e traduzindo a resposta…'
         : 'Gerando resposta em ' + this.languages.label(targetLanguage) + '…');
@@ -401,9 +408,9 @@ export class AIService {
             ),
             (partial) => {
               if (signal.aborted) return;
-              onToken(removeDuplicateTranslation(partial, {
+              publish(removeDuplicateTranslation(partial, {
                 allowTranslation: wantsTranslation, streaming: true
-              }), true);
+              }));
               onStatus('Gerando e traduzindo resposta…');
             },
             signal
@@ -427,7 +434,7 @@ export class AIService {
         if (progressive) {
           for (const sentence of sentenceBuffer.push(delta)) progressive.enqueue(sentence);
         } else {
-          onToken(removeDuplicateTranslation(response, { allowTranslation: wantsTranslation, streaming: true }), true);
+          publish(removeDuplicateTranslation(response, { allowTranslation: wantsTranslation, streaming: true }));
         }
       }
       if (!response.trim()) throw new Error('O modelo não retornou resposta.');
@@ -447,7 +454,7 @@ export class AIService {
         });
       }
       if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
-      onToken(finalText, true);
+      publish(finalText);
 
       // A Prompt API mantém o contexto do turno no objeto de sessão.
       // O histórico inteiro permanece salvo no IndexedDB para recarga futura.
