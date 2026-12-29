@@ -5,6 +5,8 @@ export class View {
             questionInput: document.getElementById('question'),
             language: document.getElementById('input-language'),
             status: document.getElementById('api-status'),
+            diagnosticButton: document.getElementById('diagnostic-button'),
+            diagnostics: document.getElementById('diagnostic-output'),
             output: document.getElementById('output'),
             button: document.getElementById('ask-button'),
             year: document.getElementById('year'),
@@ -18,6 +20,15 @@ export class View {
 
     setYear() {
         this.elements.year.textContent = new Date().getFullYear();
+    }
+
+    onDiagnosticsClick(callback) {
+        this.elements.diagnosticButton.addEventListener('click', callback);
+    }
+
+    setDiagnostics(message) {
+        this.elements.diagnostics.hidden = false;
+        this.elements.diagnostics.textContent = message;
     }
 
     setStatus(message) {

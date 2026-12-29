@@ -4,6 +4,12 @@ export class AIService {
         this.abortController = null;
     }
 
+    beginRequest() {
+        this.abortController?.abort();
+        this.abortController = new AbortController();
+        return this.abortController.signal;
+    }
+
     getOptions(file = null) {
         const expectedInputs = [{ type: 'text', languages: ['en'] }];
 
@@ -57,9 +63,49 @@ export class AIService {
         }
     }
 
-    async *generate(question, file = null, onStatus = () => {}) {
-        this.abortController = new AbortController();
-        const signal = this.abortController.signal;
+    async diagnostics() {
+        const lines = [
+            'URL: ' + location.href,
+            'Contexto seguro: ' + String(window.isSecureContext),
+            'Navegador: ' + navigator.userAgent,
+            'LanguageModel: ' + typeof globalThis.LanguageModel,
+            'Translator: ' + typeof globalThis.Translator,
+            'Ativação do usuário: ' + String(navigator.userActivation?.isActive ?? 'desconhecido')
+        ];
+
+        if ('LanguageModel' in globalThis) {
+            const checks = [
+                ['Texto (inglês)', this.getOptions()],
+                ['Imagem', this.getOptions(new File([], 'test.png', { type: 'image/png' }))],
+                ['Áudio', this.getOptions(new File([], 'test.wav', { type: 'audio/wav' }))]
+            ];
+            for (const [label, options] of checks) {
+                try {
+                    lines.push('Prompt API - ' + label + ': ' + await LanguageModel.availability(options));
+                } catch (error) {
+                    lines.push('Prompt API - ' + label + ': ' + error.name + ': ' + error.message);
+                }
+            }
+        } else {
+            lines.push('Ação: habilite chrome://flags/#prompt-api (Enabled Multilingual) e reinicie o Chrome.');
+        }
+
+        if ('Translator' in globalThis) {
+            for (const [sourceLanguage, targetLanguage] of [['pt', 'en'], ['en', 'pt']]) {
+                try {
+                    const status = await Translator.availability({ sourceLanguage, targetLanguage });
+                    lines.push('Tradutor ' + sourceLanguage + ' → ' + targetLanguage + ': ' + status);
+                } catch (error) {
+                    lines.push('Tradutor ' + sourceLanguage + ' → ' + targetLanguage + ': ' + error.name + ': ' + error.message);
+                }
+            }
+        }
+        lines.push('Logs do modelo: chrome://on-device-internals');
+        return lines.join('\n');
+    }
+
+    async *generate(question, file = null, onStatus = () => {}, signal = this.abortController?.signal) {
+        if (!signal) throw new Error('Nenhuma solicitação de geração foi iniciada.');
         const options = this.getOptions(file);
 
         try {

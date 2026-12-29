@@ -11,6 +11,14 @@ import { FormController } from './controllers/formController.js';
 
     view.setYear();
     controller.setupEventListeners();
+    view.onDiagnosticsClick(async () => {
+        view.setDiagnostics('Consultando as APIs...');
+        try {
+            view.setDiagnostics(await aiService.diagnostics());
+        } catch (error) {
+            view.setDiagnostics('Erro de diagnóstico: ' + error.name + ': ' + error.message);
+        }
+    });
     view.setReady(false);
     view.setStatus('Verificando APIs integradas do Chrome...');
 

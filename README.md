@@ -62,3 +62,14 @@ Se `typeof LanguageModel` for `'undefined'`, confirme a flag Prompt API e o rein
 **Limitações:** O modelo local não deve ser usado como fonte de fatos críticos sem verificação; imagem/áudio podem não ser suportados em todos os dispositivos. A disponibilidade deve sempre ser verificada para a modalidade usada.
 
 Documentação: [Prompt API](https://developer.chrome.com/docs/ai/prompt-api) · [Built-in AI APIs](https://developer.chrome.com/docs/ai/built-in-apis) · [Primeiros passos](https://developer.chrome.com/docs/ai/get-started).
+
+## Se o erro persistir
+
+1. Confirme que está na branch atualizada com `git branch --show-current`.
+2. Execute `npm start` e abra o endereço informado pelo servidor, não `index.html` via `file://`.
+3. Clique em **Diagnosticar APIs do Chrome** no topo da página e confira os status de texto, imagem, áudio e tradutores.
+4. Se `LanguageModel` estiver indefinido, confirme `chrome://flags/#prompt-api` e reinicie completamente o navegador.
+5. Se o status for `unavailable`, verifique `chrome://on-device-internals` e os requisitos de hardware e armazenamento.
+6. Envie o texto do diagnóstico e a mensagem exata do console para facilitar a investigação.
+
+A versão de 30/12 também corrige o estado de cancelamento, que impedia novas perguntas depois de interromper a geração anterior.

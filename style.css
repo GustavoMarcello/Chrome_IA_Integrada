@@ -356,3 +356,22 @@ select:focus {
 .file-upload-btn {
     width: auto;
 }
+
+.diagnostic-button {
+    margin-bottom: 12px;
+    background: #334155;
+    color: #f8fafc;
+    font-size: 0.95em;
+}
+.diagnostic-output {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: #101827;
+    color: #e2e8f0;
+    border: 1px solid #64748b;
+    border-radius: 8px;
+    font: 0.85em/1.5 Consolas, monospace;
+    padding: 14px;
+    margin-bottom: 18px;
+}
+.diagnostic-output[hidden] { display: none; }
