@@ -1,14 +1,15 @@
-import { AIService } from './services/aiService.js?v=chat-ui-20261229-3';
-import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-3';
-import { StorageService } from './services/storageService.js?v=chat-ui-20261229-3';
+import { AIService } from './services/aiService.js?v=chat-ui-20261229-4';
+import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-4';
+import { StorageService } from './services/storageService.js?v=chat-ui-20261229-4';
+import { renderMarkdown } from './services/markdownService.js?v=chat-ui-20261229-4';
 
 // Assegura que o monitor de boot reconheça a versão nova do módulo.
-document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-3';
+document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-4';
 const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
   'close-sidebar', 'open-sidebar', 'export-backup', 'current-project-label', 'model-status',
-  'settings-toggle', 'settings-panel', 'parameter-mode', 'temperature', 'temperature-value',
+  'settings-toggle', 'settings-panel', 'parameter-mode', 'answer-length', 'temperature', 'temperature-value',
   'topk', 'topk-value', 'parameter-notice', 'chat-stage', 'welcome-view', 'messages',
   'notice', 'chat-form', 'image-tray', 'prompt', 'send-button', 'stop-button',
   'confirm-dialog', 'confirm-title', 'confirm-description', 'project-dialog', 'project-form',
@@ -22,7 +23,7 @@ const state = {
   projects: [], conversations: [], currentConversationId: null,
   currentProjectId: null, pendingImages: [], generating: false,
   abortController: null, capabilities: null,
-  settings: { temperature: 0.7, topK: 8 }, modelReady: false,
+  settings: { temperature: 0.7, topK: 8, answerLength: 'short' }, modelReady: false,
   objectUrls: []
 };
 
@@ -186,7 +187,12 @@ function renderMessages() {
     if (message.text) {
       const bubble = document.createElement('div');
       bubble.className = 'bubble';
-      bubble.textContent = message.text;
+      if (message.role === 'assistant') {
+        bubble.classList.add('markdown-content');
+        bubble.replaceChildren(renderMarkdown(message.text));
+      } else {
+        bubble.textContent = message.text;
+      }
       article.appendChild(bubble);
     }
     if (message.role === 'assistant' && message.streaming) {
@@ -225,9 +231,12 @@ function updateStreamingMessage(message) {
     if (!bubble) {
       bubble = document.createElement('div');
       bubble.className = 'bubble';
+      bubble.classList.add('markdown-content');
       node.insertBefore(bubble, node.querySelector('.generation-status'));
+
     }
-    if (bubble.textContent !== message.text) bubble.textContent = message.text;
+    // O Markdown é reprocessado apenas no balão ativo, sem remontar a conversa.
+    bubble.replaceChildren(renderMarkdown(message.text));
   }
   const stage = dom['chat-stage'];
   if (stage.scrollHeight - stage.scrollTop - stage.clientHeight < 180) {
@@ -458,6 +467,7 @@ async function exportBackup() {
 }
 
 function updateSettingsUI() {
+  dom['answer-length'].value = state.settings.answerLength || 'short';
   dom.temperature.value = state.settings.temperature;
   dom.topk.value = state.settings.topK;
   dom['temperature-value'].value = state.settings.temperature;
@@ -479,6 +489,11 @@ function initializeEvents() {
     dom['settings-toggle'].setAttribute('aria-expanded', String(!dom['settings-panel'].hidden));
   });
 
+  dom['answer-length'].addEventListener('change', () => {
+    state.settings.answerLength = dom['answer-length'].value;
+    localStorage.setItem('chrome-ia-settings', JSON.stringify(state.settings));
+    updateSettingsUI();
+  });
   dom.temperature.addEventListener('input', () => {
     state.settings.temperature = Number(dom.temperature.value);
     localStorage.setItem('chrome-ia-settings', JSON.stringify(state.settings));
@@ -568,7 +583,9 @@ async function main() {
     if (savedSettings && Number.isFinite(savedSettings.temperature) && Number.isFinite(savedSettings.topK)) {
       state.settings = {
         temperature: Math.max(0, Math.min(2, savedSettings.temperature)),
-        topK: Math.max(1, Math.min(40, savedSettings.topK))
+        topK: Math.max(1, Math.min(40, savedSettings.topK)),
+        answerLength: ['short', 'balanced', 'detailed'].includes(savedSettings.answerLength)
+          ? savedSettings.answerLength : 'short'
       };
     }
   } catch { /* preferências corrompidas são ignoradas */ }

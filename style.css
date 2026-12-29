@@ -79,3 +79,31 @@ body { background:#0e0e12; }
 @media(max-width:850px){.sidebar{width:266px;min-width:266px}.topbar{padding:0 15px}.main-pane.is-empty .chat-stage{flex:0 0 auto}.welcome-view{padding:16px 18px 24px}.welcome-view h1{font-size:29px}.composer-area{padding:0 14px 15px}.topbar .brand{font-size:13px}}
 @media(max-height:520px){.main-pane.is-empty{justify-content:flex-end}.welcome-view{padding-bottom:12px}.welcome-view h1{font-size:25px}.composer-area{padding-bottom:6px}}
 @media(prefers-reduced-motion:reduce){.thinking-dots i,.generation-label,.message.assistant.streaming .bubble::after{animation:none!important}}
+
+/* Rich replies: Markdown rendered as safe DOM nodes, with compact spacing. */
+.message.assistant .markdown-content { white-space: normal; line-height: 1.65; overflow-wrap: anywhere; }
+.markdown-content > :first-child { margin-top: 0; }
+.markdown-content > :last-child { margin-bottom: 0; }
+.markdown-content p { margin: 0 0 0.8em; }
+.markdown-content h1,.markdown-content h2,.markdown-content h3,.markdown-content h4 {
+  font-weight: 650; color:#f2f2fa; line-height:1.35; margin:1.1em 0 .45em;
+}
+.markdown-content h1 { font-size:1.35rem; }
+.markdown-content h2 { font-size:1.2rem; }
+.markdown-content h3 { font-size:1.05rem; }
+.markdown-content h4 { font-size:.98rem; }
+.markdown-content ul,.markdown-content ol { padding-left:1.35em; margin:.45em 0 .85em; }
+.markdown-content li { margin:.24em 0; padding-left:.1em; }
+.markdown-content strong { font-weight:680; color:#f7f7ff; }
+.markdown-content em { font-style:italic; }
+.markdown-content a { color:#a9c1ff; text-decoration:underline; text-underline-offset:3px; }
+.markdown-content a:hover { color:#d4e1ff; }
+.markdown-content code { background:#303544; border:1px solid #41485c; padding:.08em .35em; border-radius:5px; font-size:.91em; font-family:Consolas,monospace; }
+.markdown-content pre { background:#161923; padding:14px 16px; border:1px solid #303747; border-radius:12px; overflow-x:auto; margin:.6em 0 1em; }
+.markdown-content pre code { border:0; background:none; padding:0; line-height:1.6; white-space:pre; }
+.markdown-content blockquote { border-left:3px solid #8295db; padding:5px 14px; margin:1em 0; color:#c8cde6; background:#242938; border-radius:0 8px 8px 0; }
+.markdown-content hr { border:0; height:1px; background:#3c4154; margin:1em 0; }
+.response-style { display:flex; flex-direction:column; gap:8px; margin-bottom:19px; }
+.response-style label { font-weight:600; font-size:13px; }
+.response-style select { width:100%; padding:10px 12px; border:1px solid #50556b; border-radius:9px; background:#1d202b; color:#efeff7; }
+.response-style small { font-size:12px; line-height:1.5; color:#adb0c0; }

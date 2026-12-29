@@ -197,3 +197,19 @@ A interface apresenta o nome **Chrome IA Integrada** com um símbolo colorido de
 O projeto tenta iniciar a preparação dos tradutores `pt ↔ en` no clique de envio, pois o Chrome pode exigir interação do usuário para o download inicial. Caso a instalação não seja permitida ou um par de idiomas esteja indisponível, o erro aparece na interface e não exibe inglês como se fosse português.
 
 **Testes:** `npm run check` e `npm test`. Os testes unitários cobrem segmentação, ordem de tradução assíncrona, cancelamento e falhas. Testes reais exigem o Chrome local com Prompt API e Translator API habilitadas.
+
+## ✍️ Respostas curtas e Markdown
+
+Em **⚙ Parâmetros → Tamanho das respostas**, escolha entre:
+
+- **Curta e simples** (padrão): resposta direta, linguagem acessível e, geralmente, até 3 tópicos breves.
+- **Equilibrada**: um pouco mais de contexto, sem exageros.
+- **Detalhada**: explicação maior para quando você quiser aprofundar.
+
+As instruções são enviadas ao modelo em cada nova resposta. Como se trata de um modelo generativo, o tamanho é uma orientação, não um limite absoluto; quando você pedir código completo ou tutorial detalhado, o modelo tentará atender ao pedido.
+
+O projeto agora **renderiza Markdown** em respostas, inclusive durante o streaming. Suporta títulos, negrito, itálico, listas, links HTTPS, citações e blocos de código. O renderizador é local, sem CDN e sem uso de `innerHTML` para textos da IA, evitando execução de HTML fornecido pelo modelo.
+
+**Tradução progressiva:** quando o Gemini Nano gera em inglês para traduzir a resposta ao português, o prompt interno orienta o modelo a usar frases simples, sem símbolos Markdown, porque a tradução por frases pode quebrar marcações. As respostas diretas dos idiomas nativos e o histórico anterior com Markdown válido continuam renderizando normalmente.
+
+Não limpe os dados do site ou IndexedDB ao atualizar. Rode `git pull` na branch e atualize o Chrome normalmente.

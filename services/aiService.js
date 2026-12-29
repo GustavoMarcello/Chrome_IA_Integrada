@@ -1,5 +1,24 @@
-import { LanguageService } from './languageService.js?v=chat-ui-20261229-3';
-import { SentenceBuffer, ProgressiveTranslation } from './translationStreamService.js?v=chat-ui-20261229-3';
+import { LanguageService } from './languageService.js?v=chat-ui-20261229-4';
+import { SentenceBuffer, ProgressiveTranslation } from './translationStreamService.js?v=chat-ui-20261229-4';
+
+export function buildSystemInstruction({ language, answerLength = 'short', translateOutput = false }) {
+  const lengthRules = {
+    short: 'Default to 2-4 short sentences, about 60-100 words at most for ordinary questions. Use simple everyday language, avoid jargon, and answer the question immediately. No long introductions, repetitions, or exhaustive lists. At most 3 short bullets when useful.',
+    balanced: 'Give a clear, moderately detailed answer, usually 1-3 short paragraphs or up to 5 bullets. Avoid unnecessary jargon and tangents.',
+    detailed: 'Provide thorough detail when useful, using readable sections, examples and explanations without needless repetition.'
+  };
+  const formatRule = translateOutput
+    ? 'Your response will be translated sentence by sentence to another language. Write normal plain-text sentences with correct punctuation. Do not use Markdown markers such as **, #, backticks or inline code fences, as those will be broken by translation. Use a short numbered list only when necessary.'
+    : 'You may use simple Markdown (short headings, bullets, bold or code blocks) only when it makes the answer easier to read. Do not over-format.';
+  return [
+    'You are a helpful local AI assistant. Continue the conversation using the previous messages as context.',
+    'Respond in ' + language + '.',
+    lengthRules[answerLength] || lengthRules.short,
+    'If the user explicitly asks for step-by-step instructions, full source code, or a detailed explanation, prioritize completing that request rather than rigidly limiting length.',
+    'Do not invent facts, URLs, citations or capabilities.',
+    formatRule
+  ].join(' ');
+}
 
 export const SAMPLING_MODES = [
   'most-predictable', 'predictable', 'slightly-predictable',
@@ -186,8 +205,14 @@ export class AIService {
     }
 
     const initialPrompts = [
-      { role: 'system', content: 'You are a helpful, thoughtful assistant. Follow the conversation and respond in ' +
-          this.languages.label(targetLanguage) + '. Keep the user context consistent. Be clear and accurate.' },
+      {
+        role: 'system',
+        content: buildSystemInstruction({
+          language: this.languages.label(targetLanguage),
+          answerLength: settings.answerLength || 'short',
+          translateOutput: detectedLanguage !== targetLanguage
+        })
+      },
       ...history
     ];
 
