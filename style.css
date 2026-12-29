@@ -325,3 +325,34 @@ button.stop-button:hover {
     padding-top: 20px;
     border-top: 1px solid #404040;
 }
+select {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #404040;
+    border-radius: 8px;
+    background: #1a1a1a;
+    color: #34d399;
+    font-size: 0.95em;
+}
+
+select:focus {
+    outline: 2px solid #34d399;
+}
+
+.api-status {
+    color: #d1d5db;
+    background: #1a1a1a;
+    border: 1px solid #404040;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 22px;
+    line-height: 1.5;
+}
+
+.file-input-wrapper {
+    flex-wrap: wrap;
+}
+
+.file-upload-btn {
+    width: auto;
+}

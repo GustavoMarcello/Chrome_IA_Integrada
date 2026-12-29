@@ -1,73 +1,47 @@
 export class View {
     constructor() {
         this.elements = {
-            temperature: document.getElementById('temperature'),
-            temperatureValue: document.getElementById('temp-value'),
-            topKValue: document.getElementById('topk-value'),
-            topK: document.getElementById('topK'),
             form: document.getElementById('question-form'),
             questionInput: document.getElementById('question'),
+            language: document.getElementById('input-language'),
+            status: document.getElementById('api-status'),
             output: document.getElementById('output'),
             button: document.getElementById('ask-button'),
             year: document.getElementById('year'),
             fileInput: document.getElementById('file-input'),
             filePreview: document.getElementById('file-preview'),
             fileUploadBtn: document.getElementById('file-upload-btn'),
-            fileSelectedName: document.getElementById('file-selected-name'),
+            fileSelectedName: document.getElementById('file-selected-name')
         };
+        this.previewUrl = null;
     }
 
     setYear() {
         this.elements.year.textContent = new Date().getFullYear();
     }
 
-    initializeParameters(params) {
-        this.elements.topK.max = params.maxTopK;
-        this.elements.topK.min = 1;
-        this.elements.topK.value = params.defaultTopK;
-        this.elements.topKValue.textContent = params.defaultTopK;
-
-        this.elements.temperatureValue.textContent = params.defaultTemperature;
-        this.elements.temperature.max = params.maxTemperature;
-        this.elements.temperature.min = 0;
-        this.elements.temperature.value = params.defaultTemperature;
+    setStatus(message) {
+        this.elements.status.textContent = message;
     }
 
-    updateTemperatureDisplay(value) {
-        this.elements.temperatureValue.textContent = value;
-    }
-
-    updateTopKDisplay(value) {
-        this.elements.topKValue.textContent = value;
+    setReady(ready) {
+        this.elements.button.disabled = !ready;
     }
 
     getQuestionText() {
         return this.elements.questionInput.value;
     }
 
-    getTemperature() {
-        return parseFloat(this.elements.temperature.value);
-    }
-
-    getTopK() {
-        return parseInt(this.elements.topK.value);
+    getInputLanguage() {
+        return this.elements.language.value;
     }
 
     getFile() {
-        return this.elements.fileInput.files[0];
+        return this.elements.fileInput.files[0] || null;
     }
 
     setOutput(text) {
         this.elements.output.textContent = text;
-    }
-
-    appendOutput(text) {
-        this.elements.output.textContent += text;
-    }
-
-    showError(errors) {
-        this.elements.output.innerHTML = errors.join('<br/>');
-        this.elements.button.disabled = true;
     }
 
     setButtonToStopMode() {
@@ -80,29 +54,32 @@ export class View {
         this.elements.button.classList.remove('stop-button');
     }
 
-    handleFilePreview(event) {
-        const file = event.target.files[0];
-        this.elements.filePreview.innerHTML = '';
+    clearFilePreview() {
+        if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
+        this.previewUrl = null;
+        this.elements.filePreview.replaceChildren();
         this.elements.fileSelectedName.textContent = '';
+    }
 
+    handleFilePreview(event) {
+        this.clearFilePreview();
+        const file = event.target.files[0];
         if (!file) return;
 
-        // Show selected file name
-        this.elements.fileSelectedName.textContent = `✓ ${file.name}`;
-        this.elements.fileSelectedName.classList.add('selected');
-
-        const fileType = file.type.split('/')[0];
+        this.elements.fileSelectedName.textContent = file.name;
         const fileInfo = document.createElement('div');
         fileInfo.className = 'file-info';
+        this.previewUrl = URL.createObjectURL(file);
 
-        if (fileType === 'image') {
+        if (file.type.startsWith('image/')) {
             const img = document.createElement('img');
-            img.src = URL.createObjectURL(file);
+            img.src = this.previewUrl;
+            img.alt = 'Prévia do arquivo enviado';
             img.className = 'preview-image';
             fileInfo.appendChild(img);
-        } else if (fileType === 'audio') {
+        } else if (file.type.startsWith('audio/')) {
             const audio = document.createElement('audio');
-            audio.src = URL.createObjectURL(file);
+            audio.src = this.previewUrl;
             audio.controls = true;
             audio.className = 'preview-audio';
             fileInfo.appendChild(audio);
@@ -111,28 +88,17 @@ export class View {
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.className = 'remove-file-btn';
-        removeBtn.textContent = '× Remover arquivo';
-        removeBtn.onclick = () => {
+        removeBtn.textContent = 'Remover arquivo';
+        removeBtn.addEventListener('click', () => {
             this.elements.fileInput.value = '';
-            this.elements.filePreview.innerHTML = '';
-            this.elements.fileSelectedName.textContent = '';
-            this.elements.fileSelectedName.classList.remove('selected');
-        };
+            this.clearFilePreview();
+        });
         fileInfo.appendChild(removeBtn);
-
         this.elements.filePreview.appendChild(fileInfo);
     }
 
     triggerFileInput() {
         this.elements.fileInput.click();
-    }
-
-    onTemperatureChange(callback) {
-        this.elements.temperature.addEventListener('input', callback);
-    }
-
-    onTopKChange(callback) {
-        this.elements.topK.addEventListener('input', callback);
     }
 
     onFileChange(callback) {
