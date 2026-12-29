@@ -1,36 +1,30 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web AI Demo</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Chrome IA Integrada - Prompt API</title>
+    <link rel="stylesheet" href="./style.css">
 </head>
-
 <body>
-    <div class="container">
-        <h1>🤖 Web AI Demo</h1>
+    <main class="container">
+        <h1>🤖 Chrome IA Integrada</h1>
+        <p id="api-status" class="api-status" role="status" aria-live="polite">Verificando APIs...</p>
 
         <form id="question-form">
             <div class="parameters">
                 <div class="param-group">
-                    <label for="temperature">Temperature: <span id="temp-value" class="value-display"></span></label>
-                    <input type="range" id="temperature" name="temperature" step="0.1">
-                    <div class="param-description">Controla a criatividade das respostas. Valores baixos = mais focado,
-                        valores altos = mais criativo</div>
-                </div>
-
-                <div class="param-group">
-                    <label for="topK">Top K: <span id="topk-value" class="value-display"></span></label>
-                    <input type="number" id="topK" name="topK">
-                    <div class="param-description">Limita a seleção às K palavras mais prováveis. Valores menores = mais
-                        previsível</div>
+                    <label for="input-language">Idioma da pergunta</label>
+                    <select id="input-language" name="input-language">
+                        <option value="pt" selected>Português (traduzir para inglês)</option>
+                        <option value="en">Inglês (sem tradução de entrada)</option>
+                    </select>
+                    <p class="param-description">O modelo aceita inglês; o projeto traduz perguntas em português e retorna respostas em português. Os antigos sliders topK/temperature não são compatíveis com páginas web.</p>
                 </div>
             </div>
 
             <div class="file-input-group">
-                <label>📎 Anexar Arquivo (Imagem ou Áudio em inglês):</label>
+                <label for="file-input">📎 Anexar imagem ou áudio (áudio em inglês)</label>
                 <div class="file-input-wrapper">
                     <input type="file" id="file-input" accept="image/*,audio/*" hidden>
                     <button type="button" class="file-upload-btn" id="file-upload-btn">
@@ -42,20 +36,16 @@
                 <div class="file-preview" id="file-preview"></div>
             </div>
 
-            <label for="question">Converse com ela:</label>
-            <textarea name="question" id="question" placeholder="Digite sua pergunta aqui..."></textarea>
-
-            <button type="submit" id="ask-button">Enviar</button>
+            <label for="question">Converse com a IA</label>
+            <textarea name="question" id="question" placeholder="Digite uma pergunta ou anexe uma imagem/áudio..."></textarea>
+            <button type="submit" id="ask-button" disabled>Enviar</button>
         </form>
 
-        <div id="output"></div>
-
+        <div id="output" role="status" aria-live="polite"></div>
         <footer class="copyright">
             Erick Wendel - Engenharia de Software com IA Aplicada - UNIPDS - <span id="year"></span>
         </footer>
-    </div>
-
+    </main>
     <script type="module" src="./index.js"></script>
 </body>
-
 </html>

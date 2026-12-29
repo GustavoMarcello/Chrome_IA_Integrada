@@ -7,101 +7,75 @@ export class FormController {
     }
 
     setupEventListeners() {
-        // Update display values for range inputs
-        this.view.onTemperatureChange((e) => {
-            this.view.updateTemperatureDisplay(e.target.value);
-        });
-
-        this.view.onTopKChange((e) => {
-            this.view.updateTopKDisplay(e.target.value);
-        });
-
-        // File input handlers
-        this.view.onFileChange((event) => {
-            this.view.handleFilePreview(event);
-        });
-
-        this.view.onFileButtonClick(() => {
-            this.view.triggerFileInput();
-        });
-
-        // Form submit handler
-        this.view.onFormSubmit(async (event) => {
+        this.view.onFileChange((event) => this.view.handleFilePreview(event));
+        this.view.onFileButtonClick(() => this.view.triggerFileInput());
+        this.view.onFormSubmit((event) => {
             event.preventDefault();
 
             if (this.isGenerating) {
-                this.stopGeneration();
+                this.aiService.abort();
+                this.view.setOutput('Geração interrompida.');
                 return;
             }
-
-            await this.handleSubmit();
+            this.handleSubmit();
         });
     }
 
     async handleSubmit() {
-        const question = this.view.getQuestionText();
-
-        if (!question.trim()) {
+        const file = this.view.getFile();
+        const text = this.view.getQuestionText().trim();
+        if (!text && !file) {
+            this.view.setOutput('Digite uma pergunta ou selecione um arquivo.');
             return;
         }
 
-        // Get parameters from form
-        const temperature = this.view.getTemperature();
-        const topK = this.view.getTopK();
-        const file = this.view.getFile();
+        const selectedLanguage = this.view.getInputLanguage();
+        const question = text || (file.type.startsWith('audio/')
+            ? 'Transcribe and summarize this audio.'
+            : 'Describe this image in detail.');
 
-        console.log('Using parameters:', { temperature, topK });
-
-        // Change button to stop mode
-        this.toggleButton(true);
-
-        this.view.setOutput('Processing your question...');
+        this.isGenerating = true;
+        this.view.setButtonToStopMode();
 
         try {
-            const aiResponseChunks = await this.aiService.createSession(
-                question,
-                temperature,
-                topK,
-                file
-            );
-
-            this.view.setOutput('');
-
-            let fullResponse = '';
-            for await (const chunk of aiResponseChunks) {
-                if (this.aiService.isAborted()) {
-                    break;
-                }
-                console.log('Received chunk:', chunk);
-                fullResponse += chunk;
-                this.view.setOutput(fullResponse);
+            let englishQuestion = question;
+            if (text && selectedLanguage === 'pt') {
+                englishQuestion = await this.translationService.translate(
+                    question, 'pt', 'en', (message) => this.view.setOutput(message)
+                );
             }
 
-            // Translate the full response to Portuguese
-            if (fullResponse && !this.aiService.isAborted()) {
-                this.view.setOutput('Traduzindo resposta...');
-                const translatedResponse = await this.translationService.translateToPortuguese(fullResponse);
-                this.view.setOutput(translatedResponse);
+            if (this.aiService.isAborted()) return;
+
+            let response = '';
+            for await (const chunk of this.aiService.generate(
+                englishQuestion, file, (message) => this.view.setOutput(message)
+            )) {
+                response += chunk;
+                this.view.setOutput(response);
+            }
+
+            if (this.aiService.isAborted()) return;
+            if (!response.trim()) {
+                throw new Error('O modelo não retornou conteúdo.');
+            }
+
+            this.view.setOutput('Traduzindo resposta para português...');
+            const portugueseResponse = await this.translationService.translate(
+                response, 'en', 'pt', (message) => this.view.setOutput(message)
+            );
+            if (!this.aiService.isAborted()) {
+                this.view.setOutput(portugueseResponse);
             }
         } catch (error) {
-            console.error('Error during AI generation:', error);
-            this.view.setOutput(`Erro: ${error.message}`);
-        }
-
-        this.toggleButton(false);
-    }
-
-    stopGeneration() {
-        this.aiService.abort();
-        this.toggleButton(false);
-    }
-
-    toggleButton(isGenerating) {
-        this.isGenerating = isGenerating;
-
-        if (isGenerating) {
-            this.view.setButtonToStopMode();
-        } else {
+            if (error.name === 'AbortError' || this.aiService.isAborted()) {
+                this.view.setOutput('Geração interrompida.');
+            } else {
+                console.error('Falha ao processar pergunta:', error);
+                this.view.setOutput('Erro: ' + error.message);
+            }
+        } finally {
+            this.isGenerating = false;
             this.view.setButtonToSendMode();
         }
     }
