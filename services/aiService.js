@@ -1,172 +1,211 @@
+import { LanguageService } from './languageService.js';
+
+export const SAMPLING_MODES = [
+  'most-predictable', 'predictable', 'slightly-predictable',
+  'balanced', 'slightly-creative', 'creative', 'most-creative'
+];
+
+export function approximateSampling(temperature) {
+  const value = Math.max(0, Math.min(2, Number(temperature) || 0));
+  return SAMPLING_MODES[Math.round(value / 2 * (SAMPLING_MODES.length - 1))];
+}
+
+export function selectRecentContext(messages, maxCharacters = 14000, maxMessages = 24) {
+  const chosen = [];
+  let characters = 0;
+  for (let i = messages.length - 1; i >= 0 && chosen.length < maxMessages; i--) {
+    const item = messages[i];
+    if (!item?.text && !item?.images?.length) continue;
+    const cost = (item.modelText || item.text || '').length + 50;
+    if (characters + cost > maxCharacters && chosen.length) break;
+    chosen.unshift(item);
+    characters += cost;
+  }
+  // O histórico completo continua salvo; somente a parte recente cabe no contexto do modelo.
+  return chosen;
+}
+
 export class AIService {
-    constructor() {
-        this.session = null;
-        this.abortController = null;
+  constructor(languageService = new LanguageService()) {
+    this.languages = languageService;
+    this.session = null;
+    this.extensionParams = null;
+    this.isExtension = Boolean(globalThis.chrome?.runtime?.id);
+  }
+
+  async checkRequirements() {
+    if (!globalThis.isSecureContext) return {
+      ready: false,
+      text: 'Use http://localhost:8080 (ou HTTPS). O modelo exige contexto seguro.'
+    };
+    if (!('LanguageModel' in globalThis)) return {
+      ready: false,
+      text: 'Prompt API não encontrada. Ative chrome://flags/#prompt-api e reinicie o Chrome.'
+    };
+    try {
+      const availability = await LanguageModel.availability({
+        expectedInputs: [{ type: 'text', languages: ['en'] }],
+        expectedOutputs: [{ type: 'text', languages: ['en'] }]
+      });
+      return {
+        ready: availability !== 'unavailable',
+        text: availability === 'available' ? 'Modelo local pronto' :
+          availability === 'unavailable' ? 'Modelo indisponível neste computador' :
+          'Modelo ' + availability + ' — o download pode começar no primeiro envio'
+      };
+    } catch (error) {
+      return { ready: false, text: 'Falha ao consultar modelo: ' + error.message };
     }
+  }
 
-    beginRequest() {
-        this.abortController?.abort();
-        this.abortController = new AbortController();
-        return this.abortController.signal;
+  async getParameterCapabilities() {
+    if (this.isExtension && typeof LanguageModel?.params === 'function') {
+      try {
+        this.extensionParams = await LanguageModel.params();
+        return { numeric: true, params: this.extensionParams };
+      } catch (error) {
+        console.warn('Parâmetros numéricos indisponíveis:', error.message);
+      }
     }
+    return { numeric: false, params: null };
+  }
 
-    getOptions(file = null) {
-        const expectedInputs = [{ type: 'text', languages: ['en'] }];
+  getSamplingOptions(settings) {
+    if (this.extensionParams) {
+      const params = this.extensionParams;
+      return {
+        temperature: Math.max(0, Math.min(params.maxTemperature, settings.temperature)),
+        topK: Math.max(1, Math.min(params.maxTopK, settings.topK))
+      };
+    }
+    return { samplingMode: approximateSampling(settings.temperature) };
+  }
 
-        if (file) {
-            const mediaType = file.type.split('/')[0];
-            if (!['image', 'audio'].includes(mediaType)) {
-                throw new Error('Formato de arquivo não suportado. Envie uma imagem ou áudio.');
-            }
-            expectedInputs.push({ type: mediaType });
+  async generate({ userMessage, priorMessages, settings, signal, onToken, onStatus }) {
+    if (!('LanguageModel' in globalThis)) throw new Error('Prompt API indisponível.');
+    const original = userMessage.text || (userMessage.images?.length ? 'Descreva esta imagem e ajude com ela.' : '');
+    const detectedLanguage = await this.languages.detect(original);
+    const targetLanguage = this.languages.modelLanguage(detectedLanguage);
+    const translateStatus = (text) => onStatus(text);
+    const question = detectedLanguage === targetLanguage
+      ? original
+      : await this.languages.translate(original, detectedLanguage, targetLanguage, translateStatus, signal);
+
+    userMessage.modelText = question;
+    userMessage.modelLanguage = targetLanguage;
+
+    const recent = selectRecentContext(priorMessages);
+    const history = [];
+    // Reaproveita até duas imagens recentes; o restante fica no histórico visual e textual.
+    let historicImages = 0;
+    for (const message of recent) {
+      if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+      const text = await this.languages.translateHistoricalMessage(message, targetLanguage, translateStatus, signal);
+      if (!text && !message.images?.length) continue;
+      const parts = [{ type: 'text', value: text || 'Image attached.' }];
+      if (message.role === 'user' && historicImages < 2) {
+        for (const image of (message.images || [])) {
+          if (historicImages >= 2) break;
+          parts.push({ type: 'image', value: image.blob });
+          historicImages++;
         }
-
-        return {
-            expectedInputs,
-            expectedOutputs: [{ type: 'text', languages: ['en'] }]
-        };
+      }
+      history.push({ role: message.role, content: parts.length === 1 ? parts[0].value : parts });
     }
 
-    async checkRequirements() {
-        if (!window.isSecureContext) {
-            return {
-                ready: false,
-                message: 'Abra a aplicação em http://localhost:8080 ou HTTPS. A Prompt API exige um contexto seguro.'
-            };
-        }
+    const hasImages = Boolean(userMessage.images?.length || historicImages);
+    const expectedInputs = [{ type: 'text', languages: targetLanguage === 'en' ? ['en'] : ['en', targetLanguage] }];
+    if (hasImages) expectedInputs.push({ type: 'image' });
+    const expectedOutputs = [{ type: 'text', languages: [targetLanguage] }];
+    const baseOptions = { expectedInputs, expectedOutputs };
+    const sampling = this.getSamplingOptions(settings);
 
-        if (!('LanguageModel' in globalThis)) {
-            return {
-                ready: false,
-                message: 'Prompt API indisponível. Verifique chrome://flags/#prompt-api (Enabled Multilingual), reinicie o Chrome e recarregue a página.'
-            };
-        }
-
-        try {
-            const availability = await LanguageModel.availability(this.getOptions());
-            if (availability === 'unavailable') {
-                return {
-                    ready: false,
-                    message: 'O modelo está indisponível neste dispositivo ou perfil. Verifique hardware, espaço em disco, políticas e chrome://on-device-internals.'
-                };
-            }
-
-            const modelStatus = availability === 'available'
-                ? 'Modelo pronto para uso.'
-                : 'Modelo ' + availability + '. Clique em Enviar para autorizar o download/inicialização.';
-            const translationStatus = 'Translator' in globalThis
-                ? 'Tradução português/inglês disponível para verificação no primeiro envio.'
-                : 'Translator API ausente: use o modo Inglês ou verifique a versão/configuração do Chrome.';
-            return { ready: true, message: modelStatus + ' ' + translationStatus };
-        } catch (error) {
-            return { ready: false, message: 'Falha na verificação da Prompt API: ' + error.message };
-        }
+    let availabilityOptions = { ...baseOptions, ...sampling };
+    let samplingEnabled = true;
+    try {
+      const availability = await LanguageModel.availability(availabilityOptions);
+      if (availability === 'unavailable' && !this.extensionParams) {
+        availabilityOptions = baseOptions;
+        samplingEnabled = false;
+      } else if (availability === 'unavailable') {
+        throw new Error('Modelo ou idioma indisponível. Confira os requisitos e as flags.');
+      }
+    } catch (error) {
+      if (this.extensionParams) throw error;
+      availabilityOptions = baseOptions;
+      samplingEnabled = false;
     }
 
-    async diagnostics() {
-        const lines = [
-            'URL: ' + location.href,
-            'Contexto seguro: ' + String(window.isSecureContext),
-            'Navegador: ' + navigator.userAgent,
-            'LanguageModel: ' + typeof globalThis.LanguageModel,
-            'Translator: ' + typeof globalThis.Translator,
-            'Ativação do usuário: ' + String(navigator.userActivation?.isActive ?? 'desconhecido')
-        ];
+    const initialPrompts = [
+      { role: 'system', content: 'You are a helpful, thoughtful assistant. Follow the conversation and respond in ' +
+          this.languages.label(targetLanguage) + '. Keep the user context consistent. Be clear and accurate.' },
+      ...history
+    ];
 
-        if ('LanguageModel' in globalThis) {
-            const checks = [
-                ['Texto (inglês)', this.getOptions()],
-                ['Imagem', this.getOptions(new File([], 'test.png', { type: 'image/png' }))],
-                ['Áudio', this.getOptions(new File([], 'test.wav', { type: 'audio/wav' }))]
-            ];
-            for (const [label, options] of checks) {
-                try {
-                    lines.push('Prompt API - ' + label + ': ' + await LanguageModel.availability(options));
-                } catch (error) {
-                    lines.push('Prompt API - ' + label + ': ' + error.name + ': ' + error.message);
-                }
-            }
-        } else {
-            lines.push('Ação: habilite chrome://flags/#prompt-api (Enabled Multilingual) e reinicie o Chrome.');
+    const promptParts = [{ type: 'text', value: question }];
+    for (const image of userMessage.images || []) promptParts.push({ type: 'image', value: image.blob });
+    let response = '';
+
+    try {
+      onStatus('Preparando modelo local…');
+      const options = {
+        ...availabilityOptions,
+        initialPrompts,
+        signal,
+        monitor(monitor) {
+          monitor.addEventListener('downloadprogress', (event) => {
+            onStatus('Baixando modelo: ' + Math.round(event.loaded * 100) + '%');
+          });
         }
+      };
+      try {
+        this.session = await LanguageModel.create(options);
+      } catch (error) {
+        if (error.name !== 'QuotaExceededError' || history.length < 2) throw error;
+        // Conversas grandes continuam no IndexedDB; reduz-se só o contexto do modelo.
+        onStatus('Ajustando histórico ao limite de contexto do modelo…');
+        this.session = await LanguageModel.create({
+          ...options,
+          initialPrompts: [initialPrompts[0], ...history.slice(-Math.floor(history.length / 2))]
+        });
+      }
+      if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
 
-        if ('Translator' in globalThis) {
-            for (const [sourceLanguage, targetLanguage] of [['pt', 'en'], ['en', 'pt']]) {
-                try {
-                    const status = await Translator.availability({ sourceLanguage, targetLanguage });
-                    lines.push('Tradutor ' + sourceLanguage + ' → ' + targetLanguage + ': ' + status);
-                } catch (error) {
-                    lines.push('Tradutor ' + sourceLanguage + ' → ' + targetLanguage + ': ' + error.name + ': ' + error.message);
-                }
-            }
-        }
-        lines.push('Logs do modelo: chrome://on-device-internals');
-        return lines.join('\n');
+      onStatus(targetLanguage === detectedLanguage ?
+        'Gerando diretamente em ' + this.languages.label(targetLanguage) + '…' :
+        'Gerando em inglês; tradução para ' + this.languages.label(detectedLanguage) + ' ao final…');
+
+      if (!this.extensionParams && samplingEnabled && this.session.samplingMode === undefined) {
+        onStatus('Modelo sem controle de samplingMode; usando configurações padrão.');
+      }
+
+      const stream = this.session.promptStreaming(
+        [{ role: 'user', content: promptParts }], { signal }
+      );
+      for await (const chunk of stream) {
+        if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+        response += chunk;
+        onToken(response, detectedLanguage === targetLanguage);
+      }
+      if (!response.trim()) throw new Error('O modelo não retornou resposta.');
+      const finalText = detectedLanguage === targetLanguage ? response :
+        await this.languages.translate(response, targetLanguage, detectedLanguage, translateStatus, signal);
+      return {
+        text: finalText,
+        modelText: response,
+        modelLanguage: targetLanguage,
+        detectedLanguage,
+        samplingApplied: this.extensionParams ? 'numeric' :
+          samplingEnabled && this.session.samplingMode !== undefined ? 'preset' : 'default'
+      };
+    } finally {
+      this.session?.destroy();
+      this.session = null;
     }
+  }
 
-    async *generate(question, file = null, onStatus = () => {}, signal = this.abortController?.signal) {
-        if (!signal) throw new Error('Nenhuma solicitação de geração foi iniciada.');
-        const options = this.getOptions(file);
-
-        try {
-            const availability = await LanguageModel.availability(options);
-            if (availability === 'unavailable') {
-                throw new Error(
-                    file
-                        ? 'Este modelo não suporta o arquivo selecionado. Confira a flag Prompt API Multimodal Input e os requisitos de hardware.'
-                        : 'O modelo não está disponível neste dispositivo.'
-                );
-            }
-
-            onStatus(availability === 'available'
-                ? 'Preparando modelo local...'
-                : 'Baixando ou preparando o modelo local...');
-
-            this.session = await LanguageModel.create({
-                ...options,
-                signal,
-                initialPrompts: [
-                    {
-                        role: 'system',
-                        content: 'You are a helpful assistant. Respond clearly, in English, using plain text.'
-                    }
-                ],
-                monitor(monitor) {
-                    monitor.addEventListener('downloadprogress', (event) => {
-                        onStatus('Download do modelo: ' + Math.round(event.loaded * 100) + '%');
-                    });
-                }
-            });
-
-            if (signal.aborted) return;
-
-            const content = [{ type: 'text', value: question }];
-            if (file) {
-                content.push({ type: file.type.split('/')[0], value: file });
-            }
-
-            onStatus('Gerando resposta...');
-            const stream = this.session.promptStreaming(
-                [{ role: 'user', content }],
-                { signal }
-            );
-
-            for await (const chunk of stream) {
-                if (signal.aborted) break;
-                yield chunk;
-            }
-        } finally {
-            this.session?.destroy();
-            this.session = null;
-        }
-    }
-
-    abort() {
-        this.abortController?.abort();
-        this.session?.destroy();
-    }
-
-    isAborted() {
-        return Boolean(this.abortController?.signal.aborted);
-    }
+  abort() {
+    try { this.session?.destroy(); } catch { /* modelo já finalizado */ }
+    this.session = null;
+  }
 }
