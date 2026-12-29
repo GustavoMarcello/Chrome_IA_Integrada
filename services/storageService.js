@@ -2,6 +2,8 @@
  * Cada conversa e projeto fica no IndexedDB da origem atual (localhost ou chrome-extension://).
  * Blobs de imagens são persistidos sem conversão para base64.
  */
+import { normalizeSavedConversation, hasStaleGenerationState } from './conversationState.js?v=chat-ui-20261229-8';
+
 export class StorageService {
   constructor() {
     this.dbPromise = null;
@@ -66,9 +68,26 @@ export class StorageService {
     });
   }
 
-  getConversations() { return this.getAll('conversations'); }
+  async getConversations() {
+    const conversations = await this.getAll('conversations');
+    // Dados antigos já salvos com "streaming: true" são recuperados como
+    // mensagens estáticas. A migração não remove mensagens, fotos ou erros.
+    const normalized = conversations.map(normalizeSavedConversation);
+    const legacy = conversations.filter(hasStaleGenerationState);
+    if (legacy.length) {
+      // Persistência de uma única vez para corrigir conversas antigas.
+      await Promise.all(legacy.map((chat) =>
+        this.put('conversations', normalizeSavedConversation(chat))
+      ));
+    }
+    return normalized;
+  }
   getProjects() { return this.getAll('projects'); }
-  saveConversation(data) { return this.put('conversations', data); }
+  saveConversation(data) {
+    // O app pode estar gerando enquanto salva outra informação; preservamos
+    // o estado visual em memória, mas nunca gravamos flag de spinner no banco.
+    return this.put('conversations', normalizeSavedConversation(data));
+  }
   saveProject(data) { return this.put('projects', data); }
   deleteConversation(id) { return this.delete('conversations', id); }
   deleteProject(id) { return this.delete('projects', id); }

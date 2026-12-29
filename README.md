@@ -250,3 +250,11 @@ O Language Detector API do Chrome pode errar em frases curtas. Nesta versão, o 
 A aplicação também ignora turnos com erros ao reconstruir o histórico do modelo e, para erros genéricos do Chrome antes de qualquer texto ser exibido, tenta uma única recuperação da sessão usando um contexto menor. O histórico salvo no IndexedDB permanece intacto. Se a geração já começou, **não** tenta novamente para evitar respostas duplicadas. Se persistir, consulte \`chrome://on-device-internals\`.
 
 Quando uma conversa antiga contém turnos classificados incorretamente (por exemplo, espanhol em vez de português) e a tradução desses turnos falha, o sistema ignora **apenas o par de mensagens incompatível** na sessão nova, preservando o histórico original no IndexedDB e mantendo os demais pares para contexto. Isso evita que uma tradução antiga bloqueie todas as próximas perguntas.
+
+## 🛠️ Histórico não deve exibir “Gerando” ou “Traduzindo” após reabrir
+
+Os estados `streaming` e `progress` agora existem **apenas na memória da página**, durante a requisição ativa. A gravação definitiva da mensagem ocorre após o término da geração, já sem as propriedades temporárias.
+
+Ao iniciar, a aplicação também normaliza os registros antigos salvos com essas propriedades no IndexedDB. **Não apaga texto, fotos, erros nem conversas**. Uma resposta vazia que ficou pendente é identificada como interrompida. A animação é exibida somente se a mensagem corresponder ao ID de geração ativa da conversa atual.
+
+Isso também protege contra atualização da página no meio da geração. A conversa anterior abre como histórico estático, sem chamar novamente o modelo e sem mostrar indicadores antigos.

@@ -1,7 +1,7 @@
 // Monitor de inicialização, carregado antes do módulo principal.
 // Falhas de importação não são capturadas pelo catch interno do main().
 (() => {
-  const version = 'chat-ui-20261229-7';
+  const version = 'chat-ui-20261229-8';
   const show = (message) => {
     const status = document.getElementById('model-status');
     const notice = document.getElementById('notice');

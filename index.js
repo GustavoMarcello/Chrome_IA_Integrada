@@ -1,10 +1,10 @@
-import { AIService, selectCompletedTurns } from './services/aiService.js?v=chat-ui-20261229-7';
-import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-7';
-import { StorageService } from './services/storageService.js?v=chat-ui-20261229-7';
-import { renderMarkdown } from './services/markdownService.js?v=chat-ui-20261229-7';
+import { AIService, selectCompletedTurns } from './services/aiService.js?v=chat-ui-20261229-8';
+import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-8';
+import { StorageService } from './services/storageService.js?v=chat-ui-20261229-8';
+import { renderMarkdown } from './services/markdownService.js?v=chat-ui-20261229-8';
 
 // Assegura que o monitor de boot reconheça a versão nova do módulo.
-document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-7';
+document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-8';
 const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
@@ -22,6 +22,7 @@ const ai = new AIService(languages);
 const state = {
   projects: [], conversations: [], currentConversationId: null,
   currentProjectId: null, pendingImages: [], generating: false,
+  activeConversationId: null, activeMessageId: null,
   abortController: null, capabilities: null,
   settings: { temperature: 0.7, topK: 8, answerLength: 'short' }, modelReady: false,
   objectUrls: []
@@ -174,7 +175,9 @@ function renderMessages() {
   dom['welcome-view'].hidden = true;
   for (const message of chat.messages) {
     const article = document.createElement('article');
-    article.className = 'message ' + message.role + (message.streaming ? ' streaming' : '');
+    const showGenerating = state.generating && message.streaming === true &&
+      state.activeConversationId === chat.id && state.activeMessageId === message.id;
+    article.className = 'message ' + message.role + (showGenerating ? ' streaming' : '');
     article.dataset.messageId = message.id;
     const who = document.createElement('div');
     who.className = 'message-role';
@@ -199,7 +202,7 @@ function renderMessages() {
       }
       article.appendChild(bubble);
     }
-    if (message.role === 'assistant' && message.streaming) {
+    if (message.role === 'assistant' && showGenerating) {
       const progress = document.createElement('div');
       progress.className = 'generation-status';
       progress.setAttribute('role', 'status');
@@ -225,6 +228,8 @@ function renderMessages() {
 }
 
 function updateStreamingMessage(message) {
+  if (!state.generating || state.activeMessageId !== message.id ||
+      state.activeConversationId !== state.currentConversationId) return;
   // Atualiza apenas a resposta corrente, sem recriar imagens nem piscar a página.
   const node = [...dom.messages.children].find((item) => item.dataset.messageId === message.id);
   if (!node) return renderMessages();
@@ -408,6 +413,8 @@ async function submitChat() {
   chat.messages.push(assistantMessage);
   state.abortController = new AbortController();
   state.generating = true;
+  state.activeConversationId = chat.id;
+  state.activeMessageId = assistantMessage.id;
   const signal = state.abortController.signal;
   const settings = { ...state.settings };
   renderAll();
@@ -436,22 +443,29 @@ async function submitChat() {
     assistantMessage.language = result.detectedLanguage;
     userMessage.language = result.detectedLanguage;
     chat.language = result.detectedLanguage;
-    // Evita bloquear a resposta apenas porque a escrita local ficou sem espaço.
-    try { await saveChat(chat); } catch (error) { notify('Resposta exibida, mas não salva: ' + error.message, 0); }
+    // O salvamento definitivo ocorre no finally após finalizar a animação.
   } catch (error) {
     ai.releaseSession();
     assistantMessage.partial = error.name === 'AbortError' || signal.aborted;
     assistantMessage.error = !assistantMessage.partial;
     if (!assistantMessage.text.trim()) assistantMessage.text = assistantMessage.partial
       ? 'Geração interrompida.' : 'Erro: ' + error.message;
-    try { await saveChat(chat); } catch (saveError) { notify('Não foi possível salvar a resposta: ' + saveError.message, 0); }
     if (!assistantMessage.partial) notify('Falha do modelo: ' + error.message, 0);
     console.error('Erro de geração:', error);
   } finally {
     assistantMessage.streaming = false;
     delete assistantMessage.progress;
     state.generating = false;
+    state.activeConversationId = null;
+    state.activeMessageId = null;
     state.abortController = null;
+    // IMPORTANTE: persistir apenas após concluir o turno. Evita salvar
+    // "streaming: true" e "Traduzindo..." no IndexedDB.
+    try {
+      await saveChat(chat);
+    } catch (saveError) {
+      notify('Resposta exibida, mas não foi possível salvar: ' + saveError.message, 0);
+    }
     // Não destruímos a sessão após uma resposta bem-sucedida:
     // ela já contém o contexto e será reutilizada na próxima pergunta.
     updateStatus('Modelo local pronto', true);
