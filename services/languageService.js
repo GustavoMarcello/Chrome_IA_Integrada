@@ -10,7 +10,7 @@ const PT_MARKERS = new Set([
   'beleza','valeu','pra','cara','entender'
 ]);
 const ES_MARKERS = new Set([
-  'soy','hombre','ano-es','quiero','necesito','ropa','fiesta-es','puedes','gracias',
+  'soy','hombre','hola','quiero','necesito','ropa','fiesta','puedes','gracias',
   'usted','estoy','buenas','pantalones','vestido','falda','encuentres','pero',
   'muchas','puedo','tienes','bueno','busco','navidad','celebracion'
 ]);
