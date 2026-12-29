@@ -347,7 +347,9 @@ export class AIService {
             ),
             (partial) => {
               if (signal.aborted) return;
-              onToken(partial, true);
+              onToken(removeDuplicateTranslation(partial, {
+                allowTranslation: wantsTranslation, streaming: true
+              }), true);
               onStatus('Gerando e traduzindo resposta…');
             },
             signal
@@ -400,6 +402,10 @@ export class AIService {
         messageCount: priorMessages.length + 2,
         lastAssistantId: assistantMessageId, samplingEnabled
       };
+      // O histórico vivo do modelo contém a saída original. Se o modelo
+      // gerou duas cópias, reconstruímos a sessão no próximo turno a partir
+      // da resposta limpa salva no IndexedDB, sem contaminar as próximas respostas.
+      if (finalSource !== response) this.releaseSession();
       return {
         text: finalText,
         modelText: finalSource,
