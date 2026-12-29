@@ -1,7 +1,9 @@
-import { AIService } from './services/aiService.js';
-import { LanguageService } from './services/languageService.js';
-import { StorageService } from './services/storageService.js';
+import { AIService } from './services/aiService.js?v=chat-ui-20261229-2';
+import { LanguageService } from './services/languageService.js?v=chat-ui-20261229-2';
+import { StorageService } from './services/storageService.js?v=chat-ui-20261229-2';
 
+// Assegura que o monitor de boot reconheça a versão nova do módulo.
+document.documentElement.dataset.chatAppVersion = 'chat-ui-20261229-2';
 const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
@@ -513,6 +515,8 @@ function initializeEvents() {
 }
 
 async function main() {
+  const progress = byId('model-status');
+  if (progress) progress.textContent = 'Carregando histórico…';
   initializeEvents();
   try {
     const savedSettings = JSON.parse(localStorage.getItem('chrome-ia-settings') || 'null');
@@ -539,6 +543,7 @@ async function main() {
   state.capabilities = result.ready ? await ai.getParameterCapabilities() : { numeric: false };
   updateSettingsUI();
   updateStatus(result.text, result.ready);
+  document.documentElement.dataset.chatAppInitialized = 'true';
 }
 
 main().catch((error) => {

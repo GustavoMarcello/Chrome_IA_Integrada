@@ -166,3 +166,14 @@ Se `LanguageModel` estiver ausente, reinicie o Chrome após ativar a flag. Se re
 - Regras de segurança do navegador e limites de armazenamento podem impedir geração/salvamento. Verifique avisos mostrados na interface.
 
 Feito para aprender como uma aplicação de chat pode funcionar com a **IA integrada ao Chrome**. 🚀
+
+## 🎨 Aparecem botões verdes gigantes ou a tela fica em “Iniciando…”?
+
+Isso significa que a página nova foi combinada com **arquivos JavaScript/CSS antigos em cache**. A partir desta revisão, as URLs dos recursos têm uma identificação de versão, forçando o Chrome a baixar os arquivos compatíveis.
+
+1. Pare o servidor com `Ctrl + C`.
+2. Confirme `git branch --show-current` → `feat/chat-local-projetos-interface`.
+3. Rode `git pull origin feat/chat-local-projetos-interface`, depois `npm start`.
+4. Acesse **http://localhost:8080** e use **Ctrl + Shift + R** uma vez.
+5. No Console (F12), verifique `document.documentElement.dataset.chatAppVersion` e `document.documentElement.dataset.chatAppInitialized`.
+6. Se persistir, no DevTools > Network marque *Disable cache* enquanto o DevTools estiver aberto e atualize. **Não use a opção de limpar dados do site**, pois isso excluiria o histórico local do IndexedDB.

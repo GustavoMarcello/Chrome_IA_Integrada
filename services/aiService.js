@@ -1,4 +1,4 @@
-import { LanguageService } from './languageService.js';
+import { LanguageService } from './languageService.js?v=chat-ui-20261229-2';
 
 export const SAMPLING_MODES = [
   'most-predictable', 'predictable', 'slightly-predictable',
