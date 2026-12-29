@@ -21,6 +21,8 @@ export function selectRecentContext(messages, maxCharacters = 14000, maxMessages
     chosen.unshift(item);
     characters += cost;
   }
+  // Um histórico válido começa por uma mensagem do usuário, não por uma resposta isolada.
+  while (chosen.length && chosen[0].role === 'assistant') chosen.shift();
   // O histórico completo continua salvo; somente a parte recente cabe no contexto do modelo.
   return chosen;
 }

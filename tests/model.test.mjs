@@ -16,7 +16,7 @@ test('contexto conserva mensagens recentes em ordem', () => {
     { role: 'assistant', text: 'segunda' },
     { role: 'user', text: 'terceira' }
   ];
-  assert.deepEqual(selectRecentContext(messages, 200, 2).map(m => m.text), ['segunda', 'terceira']);
+  assert.deepEqual(selectRecentContext(messages, 200, 2).map(m => m.text), ['terceira']);
   assert.deepEqual(selectRecentContext([], 200), []);
 });
 
