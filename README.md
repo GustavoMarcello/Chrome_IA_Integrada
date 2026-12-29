@@ -1,85 +1,168 @@
-# Chrome IA Integrada
+# ✦ Chrome IA Integrada
 
-Demonstração de **IA executada localmente no Chrome** usando a [Prompt API](https://developer.chrome.com/docs/ai/prompt-api), a [Translator API](https://developer.chrome.com/docs/ai/translator-api) e entradas multimodais. O navegador executa um modelo local, sem configurar chave de API de nuvem.
+> Um chat com IA local, organizado e com a sua cara — direto no Chrome, sem chave de API e sem criar uma conta.
 
-## O que mudou
+Este projeto é um laboratório de **IA integrada ao navegador**. Ele usa a [Prompt API do Chrome](https://developer.chrome.com/docs/ai/prompt-api), executada com um modelo local (Gemini Nano), mais as APIs nativas de detecção de idioma e tradução, quando disponíveis.
 
-- A flag antiga chrome://flags/#prompt-api-for-gemini-nano foi removida. Utilize **chrome://flags/#prompt-api**.
-- A API atual é `globalThis.LanguageModel`, usando `LanguageModel.availability()`, `LanguageModel.create()` e `session.promptStreaming()`.
-- `LanguageModel.params()`, `topK` e `temperature` numéricos são destinados a **extensões** do Chrome, não a este site. Por isso, os controles antigos foram removidos.
-- A Prompt API atualmente declara os idiomas de texto suportados. Como português não está na lista oficial do modelo de linguagem, a aplicação traduz **pt → en** antes do prompt e **en → pt** na resposta. Também há modo de entrada em inglês.
-- Imagens e áudio são opcionais; a disponibilidade de cada modalidade é verificada ao enviar. Áudio em inglês exige GPU compatível.
-- O download do modelo acontece após o clique do usuário (ativação exigida pelo navegador).
+![JavaScript](https://img.shields.io/badge/JavaScript-ES%20Modules-f7df1e?logo=javascript&logoColor=black) ![Chrome](https://img.shields.io/badge/Chrome-Built--in%20AI-4285F4?logo=googlechrome&logoColor=white) ![Node](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
 
-## Requisitos
+## 🧭 O que você consegue fazer?
 
-- Chrome desktop atualizado (a Prompt API em páginas web está disponível a partir do Chrome 148).
-- Windows 10/11, macOS 13+, Linux ou Chromebook Plus compatível.
-- Pelo menos 22 GB de armazenamento livre no volume do perfil Chrome.
-- GPU com **mais de 4 GB de VRAM**, ou CPU com pelo menos **16 GB de RAM e 4 núcleos**. Para entrada por áudio, é necessária GPU.
-- Rede sem limite de dados no primeiro download do modelo; depois ele pode funcionar offline.
-- Servir a aplicação em `localhost` ou em HTTPS; evite abrir o HTML diretamente por `file://`.
+- 💬 Criar novas conversas e retomá-las com **contexto de mensagens anteriores**.
+- 🗂️ Organizar suas conversas em **projetos** e excluí-los com uma confirmação.
+- 💾 Guardar perguntas, respostas e imagens **localmente com IndexedDB**.
+- 📋 Colar imagens com **Ctrl + V**, diretamente na caixa de mensagem, ou arrastar imagens para a página.
+- 🌍 Detectar o idioma: geração direta em inglês, espanhol, japonês, alemão ou francês, quando suportados; tradução automática de/para português via Translator API.
+- 🎛️ Controlar criatividade por níveis na versão web. Para **temperature e Top K reais**, instalar a versão extensão.
+- 🛑 Interromper respostas e acompanhar mensagens que chegam em streaming.
+- 📦 Exportar um backup JSON do histórico e projetos, inclusive com as imagens.
 
-## Flags (Chrome 159 da captura)
+**Privacidade:** o modelo executa localmente no navegador. O histórico fica na origem atual do navegador (não é sincronizado com contas); o projeto não cria backend nem envia conversas para servidores. Faça backups com frequência: ao remover dados do site, apagar o perfil ou usar outro computador, o histórico não será transferido automaticamente.
 
-1. Acesse **chrome://flags/#prompt-api** e selecione **Enabled Multilingual**.
-2. Para imagem/áudio, acesse **chrome://flags/#prompt-api-multimodal-input** e selecione **Enabled**.
-3. Reinicie o Chrome (Relaunch).
-4. **Translator API** e **Language Detector API** estão presentes em versões estáveis do Chrome desde 138; a aplicação usa Translator, mas **não exige Language Detector**. Não é necessário ativar uma terceira flag caso `Translator` já esteja disponível.
+## 1️⃣ Instale o Node.js
 
-A ausência da flag antiga **Prompt API for Gemini Nano** é esperada: não tente ativá-la.
+1. Acesse [nodejs.org](https://nodejs.org).
+2. Baixe a versão **LTS** para o seu sistema operacional.
+3. Instale com as opções padrão; no Windows, mantenha o Node.js no PATH.
+4. Feche e reabra o terminal do VS Code.
+5. Confira as versões:
 
-## Executar localmente
+```powershell
+node -v
+npm -v
+```
 
-Com Node.js e npm instalados:
+Se algum comando não existir, reinicie o VS Code e confira se o Node foi instalado e adicionado ao PATH.
 
-    git clone https://github.com/GustavoMarcello/Chrome_IA_Integrada.git
-    cd Chrome_IA_Integrada
-    npm install
-    npm start
+## 2️⃣ Prepare o Chrome
 
-Abra **http://localhost:8080** (ou a URL indicada pelo servidor).
+Use o Google Chrome desktop atualizado. No endereço do navegador, verifique:
 
-Selecione o idioma da pergunta, digite uma pergunta e clique em **Enviar**. No primeiro uso, o Chrome poderá baixar o modelo e os pacotes de tradução. Para imagens/áudio, anexe um arquivo e envie. O botão **Parar** interrompe a geração do modelo.
+| Configuração | Endereço | Opção |
+|---|---|---|
+| Prompt API | `chrome://flags/#prompt-api` | **Enabled Multilingual** |
+| Imagens multimodais | `chrome://flags/#prompt-api-multimodal-input` | **Enabled** |
 
-## Diagnóstico no DevTools (F12 > Console)
+Após alterar flags, clique em **Relaunch** para reiniciar o navegador.
 
-Execute na página servida por localhost:
+A flag antiga `chrome://flags/#prompt-api-for-gemini-nano` **não existe mais**. Não tente reativá-la.
 
-    typeof LanguageModel
-    await LanguageModel.availability({
-      expectedInputs: [{ type: 'text', languages: ['en'] }],
-      expectedOutputs: [{ type: 'text', languages: ['en'] }]
-    })
-    typeof Translator
-    await Translator.availability({ sourceLanguage: 'pt', targetLanguage: 'en' })
-    await Translator.availability({ sourceLanguage: 'en', targetLanguage: 'pt' })
+As APIs **Translator** e **LanguageDetector** estão disponíveis em versões compatíveis do Chrome; em builds específicas, confira o DevTools com `typeof Translator` e `typeof LanguageDetector`. A aplicação mostra um erro informativo quando uma tradução necessária não puder ser executada.
 
-Resultados esperados: `typeof ... === 'function'` ou `'object'` (dependendo da implementação), e disponibilidade `'available'`, `'downloadable'` ou `'downloading'`. Se retornar `'unavailable'`, veja **chrome://on-device-internals**, versão do Chrome, hardware, espaço livre e possíveis políticas do dispositivo.
+**Requisitos do modelo local:** Windows 10/11, macOS 13+, Linux ou Chromebook Plus compatível; pelo menos 22 GB livres no volume do perfil Chrome; GPU com mais de 4 GB de VRAM **ou** CPU com 16 GB de RAM e 4 núcleos; rede sem limite de dados para o download inicial. Para entrada por áudio, GPU é necessária, embora esta versão priorize texto e imagens. Veja [requisitos completos](https://developer.chrome.com/docs/ai/prompt-api).
 
-Se `typeof LanguageModel` for `'undefined'`, confirme a flag Prompt API e o reinício. Se `typeof Translator` for `'undefined'`, é possível usar o modo de entrada em inglês, mas a tradução final para português também ficará indisponível até o Chrome expor a Translator API.
+## 3️⃣ Clone e rode o projeto
 
-**Limitações:** O modelo local não deve ser usado como fonte de fatos críticos sem verificação; imagem/áudio podem não ser suportados em todos os dispositivos. A disponibilidade deve sempre ser verificada para a modalidade usada.
+Abra o **PowerShell** ou terminal do VS Code e execute:
 
-Documentação: [Prompt API](https://developer.chrome.com/docs/ai/prompt-api) · [Built-in AI APIs](https://developer.chrome.com/docs/ai/built-in-apis) · [Primeiros passos](https://developer.chrome.com/docs/ai/get-started).
+```powershell
+git clone https://github.com/GustavoMarcello/Chrome_IA_Integrada.git
+cd Chrome_IA_Integrada
+git fetch origin
+git switch feat/chat-local-projetos-interface
+npm ci
+npm start
+```
 
-## Se o erro persistir
+O comando `npm ci` instala as dependências **exatamente como estão registradas em package-lock.json**. Se a branch já estiver clonada:
 
-1. Confirme que está na branch atualizada com `git branch --show-current`.
-2. Execute `npm start` e abra o endereço informado pelo servidor, não `index.html` via `file://`.
-3. Clique em **Diagnosticar APIs do Chrome** no topo da página e confira os status de texto, imagem, áudio e tradutores.
-4. Se `LanguageModel` estiver indefinido, confirme `chrome://flags/#prompt-api` e reinicie completamente o navegador.
-5. Se o status for `unavailable`, verifique `chrome://on-device-internals` e os requisitos de hardware e armazenamento.
-6. Envie o texto do diagnóstico e a mensagem exata do console para facilitar a investigação.
+```powershell
+git switch feat/chat-local-projetos-interface
+git pull origin feat/chat-local-projetos-interface
+npm ci
+npm start
+```
 
-A versão de 30/12 também corrige o estado de cancelamento, que impedia novas perguntas depois de interromper a geração anterior.
+Quando o servidor iniciar, ele vai **abrir automaticamente** o navegador padrão. No terminal aparecerá apenas o endereço:
 
-## Execução local e cache (importante)
+```text
+✦ Chrome IA Integrada
+➜  Local: http://localhost:8080
+➜  Ctrl + C para encerrar
+```
 
-O comando `npm start` força o servidor a escutar em `127.0.0.1:8080` e desativa o cache HTTP (`-c-1`). Abra **http://localhost:8080** no mesmo computador onde o servidor foi iniciado. Acesse `http://127.0.0.1:8080` se preferir.
+Se a janela não abrir, copie o link: **http://localhost:8080**. É importante usar `localhost` (contexto seguro). `http://192.168.x.x:8080` em uma rede local **não é seguro** para a Prompt API. Para encerrar, `Ctrl + C`.
 
-**Não use `http://192.168.x.x:8080` sem HTTPS:** IP privado via HTTP não é tratado como origem segura pela Prompt API, mesmo que o Chrome permita abrir a página. Confirme no Console: `window.isSecureContext` deve retornar `true`.
+Você pode iniciar sem abrir automaticamente a janela com:
 
-Se aparecer referência a `chrome://flags/#prompt-api-for-gemini-nano` na interface, o navegador está executando **JavaScript antigo**. Pare o servidor, atualize a branch, reinicie `npm start` e pressione **Ctrl+Shift+R** no Chrome. O HTML e os módulos JS passaram a usar versão de recurso para invalidar caches anteriores.
+```powershell
+$env:NO_BROWSER = "1"
+npm start
+```
 
-Use `git branch --show-current` para confirmar que está em `fix/chrome-prompt-api-atual`.
+## 4️⃣ Como usar
+
+1. Clique em **Nova conversa**, escreva sua mensagem e envie com Enter (Shift+Enter cria uma nova linha).
+2. Copie uma imagem de uma página, arquivo ou captura de tela e pressione **Ctrl + V** na interface. Também pode arrastá-la para o chat.
+3. Use **Projetos → +** para criar um espaço de trabalho e conversas vinculadas.
+4. Clique nas conversas na barra lateral para abrir todo o histórico. O modelo recebe as mensagens recentes como contexto.
+5. Para excluir uma conversa ou projeto, clique no **✕** ao lado do item e confirme. Ao excluir projeto, suas conversas também são excluídas.
+6. Use **Exportar backup local** para guardar um arquivo JSON contendo suas conversas, projetos e imagens.
+
+### 🧠 Como o contexto funciona?
+
+O app preserva o **histórico completo** no IndexedDB, mas envia ao modelo somente um recorte recente da conversa (até 24 mensagens ou cerca de 14 mil caracteres, com tentativa de redução quando o modelo sinaliza limite de contexto). O tamanho real de contexto depende do modelo instalado. Portanto, **não há memória infinita do modelo**, mesmo com todo o histórico disponível na tela. Até duas imagens anteriores podem acompanhar o recorte de contexto.
+
+Os projetos organizam as conversas: cada conversa tem seu próprio histórico. Projetos diferentes não compartilham contexto automaticamente.
+
+### 🌐 Português e outros idiomas
+
+A Prompt API suporta oficialmente geração de texto em **inglês, espanhol, japonês, alemão e francês**; suporte adicional ainda está em desenvolvimento. O app tenta geração direta nesses idiomas. Se detectar português (não suportado oficialmente), traduz a pergunta de português para inglês antes da geração, depois traduz a resposta para português. Tradutores e detectores são modelos locais gerenciados pelo Chrome, sujeitos a download/disponibilidade.
+
+### 🎚️ Temperature e Top K
+
+**Na versão web:** o Chrome não disponibiliza `temperature` e `topK` numéricos diretamente. A aplicação mapeia Temperature a até sete níveis `samplingMode`, se disponíveis. Essa opção pode exigir **Sampling Parameters Origin Trial** dependendo da sua versão do navegador; quando indisponível, usa o comportamento padrão do modelo. **Top K fica desabilitado na web**, para não fingir um ajuste que não funciona.
+
+**Na versão extensão:** siga [extension/README.md](extension/README.md) para instalar pelo `chrome://extensions`. Quando o navegador expõe `LanguageModel.params()`, os controles são aplicados realmente à próxima sessão. Não alteram uma resposta já iniciada.
+
+## 🧰 Organização do projeto
+
+```text
+Chrome_IA_Integrada/
+├── index.html                # Interface principal
+├── index.js                  # Estado, eventos e navegação
+├── style.css                 # Layout responsivo
+├── services/
+│   ├── aiService.js          # Prompt API, streaming e contexto
+│   ├── languageService.js    # Detecção de idioma e tradução
+│   └── storageService.js     # IndexedDB + exportação de backup
+├── scripts/start.mjs         # Servidor local + abertura do navegador
+├── tests/                    # Testes automatizados sem modelo real
+├── extension/
+│   ├── background.js         # Abre uma aba da extensão
+│   └── README.md             # Instalação como extensão
+├── manifest.json             # Manifest V3
+└── package.json
+```
+
+## 🧪 Testes e diagnóstico
+
+```powershell
+npm run check
+npm test
+```
+
+Esses testes verificam lógica JavaScript e algumas regras de configuração, **não substituem testes reais do modelo no Chrome**. Para verificar o modelo na sua máquina, abra o Console com F12:
+
+```javascript
+window.isSecureContext
+typeof LanguageModel
+await LanguageModel.availability({
+  expectedInputs: [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }]
+})
+typeof Translator
+typeof LanguageDetector
+```
+
+Se `LanguageModel` estiver ausente, reinicie o Chrome após ativar a flag. Se retornar `unavailable`, confira requisitos de hardware, espaço livre e `chrome://on-device-internals`. Se o servidor não conseguir iniciar, confira se a porta 8080 já está ocupada.
+
+## ⚠️ Limitações
+
+- Não é um substituto integral do ChatGPT: é um projeto educacional com um modelo pequeno e local, sem navegação web ou pesquisa na internet.
+- O histórico depende do **perfil do Chrome e da origem** (`localhost` e extensão têm armazenamento separado).
+- A aplicação **exporta** backup JSON; importação automática ainda não está implementada.
+- A qualidade de respostas, suporte multimodal e idioma dependem da versão do Chrome, modelo e hardware.
+- Regras de segurança do navegador e limites de armazenamento podem impedir geração/salvamento. Verifique avisos mostrados na interface.
+
+Feito para aprender como uma aplicação de chat pode funcionar com a **IA integrada ao Chrome**. 🚀

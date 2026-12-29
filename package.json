@@ -1,14 +1,15 @@
 {
-  "name": "webai-intro",
-  "version": "0.0.1",
-  "main": "index.js",
+  "name": "chrome-ia-integrada",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Interface local de chat com Prompt API do Chrome, projetos e histórico persistente.",
   "scripts": {
-    "start": "http-server . -a 127.0.0.1 -p 8080 -c-1"
+    "start": "node scripts/start.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check index.js && node --check services/aiService.js && node --check services/languageService.js && node --check services/storageService.js && node --check scripts/start.mjs && node --check extension/background.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
+  "license": "MIT",
   "devDependencies": {
     "http-server": "^14.1.1"
   }
