@@ -73,3 +73,13 @@ Documentação: [Prompt API](https://developer.chrome.com/docs/ai/prompt-api) ·
 6. Envie o texto do diagnóstico e a mensagem exata do console para facilitar a investigação.
 
 A versão de 30/12 também corrige o estado de cancelamento, que impedia novas perguntas depois de interromper a geração anterior.
+
+## Execução local e cache (importante)
+
+O comando `npm start` força o servidor a escutar em `127.0.0.1:8080` e desativa o cache HTTP (`-c-1`). Abra **http://localhost:8080** no mesmo computador onde o servidor foi iniciado. Acesse `http://127.0.0.1:8080` se preferir.
+
+**Não use `http://192.168.x.x:8080` sem HTTPS:** IP privado via HTTP não é tratado como origem segura pela Prompt API, mesmo que o Chrome permita abrir a página. Confirme no Console: `window.isSecureContext` deve retornar `true`.
+
+Se aparecer referência a `chrome://flags/#prompt-api-for-gemini-nano` na interface, o navegador está executando **JavaScript antigo**. Pare o servidor, atualize a branch, reinicie `npm start` e pressione **Ctrl+Shift+R** no Chrome. O HTML e os módulos JS passaram a usar versão de recurso para invalidar caches anteriores.
+
+Use `git branch --show-current` para confirmar que está em `fix/chrome-prompt-api-atual`.

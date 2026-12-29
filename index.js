@@ -1,7 +1,7 @@
-import { AIService } from './services/aiService.js';
-import { TranslationService } from './services/translationService.js';
-import { View } from './views/view.js';
-import { FormController } from './controllers/formController.js';
+import { AIService } from './services/aiService.js?v=20261229-3';
+import { TranslationService } from './services/translationService.js?v=20261229-3';
+import { View } from './views/view.js?v=20261229-3';
+import { FormController } from './controllers/formController.js?v=20261229-3';
 
 (async function main() {
     const aiService = new AIService();
@@ -22,7 +22,13 @@ import { FormController } from './controllers/formController.js';
     view.setReady(false);
     view.setStatus('Verificando APIs integradas do Chrome...');
 
-    const result = await aiService.checkRequirements();
-    view.setStatus(result.message);
-    view.setReady(result.ready);
+    try {
+        const result = await aiService.checkRequirements();
+        view.setStatus(result.message);
+        view.setReady(result.ready);
+    } catch (error) {
+        console.error('Falha ao inicializar Chrome IA Integrada:', error);
+        view.setStatus('Falha ao iniciar: ' + error.name + ': ' + error.message);
+        view.setReady(false);
+    }
 })();
