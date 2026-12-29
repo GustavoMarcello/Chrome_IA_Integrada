@@ -20,7 +20,7 @@ const state = {
   projects: [], conversations: [], currentConversationId: null,
   currentProjectId: null, pendingImages: [], generating: false,
   abortController: null, capabilities: null,
-  settings: { temperature: 0.7, topK: 8 },
+  settings: { temperature: 0.7, topK: 8 }, modelReady: false,
   objectUrls: []
 };
 
@@ -38,7 +38,7 @@ function notify(message, timeout = 6500) {
   }
 }
 function updateSendButton() {
-  dom['send-button'].disabled = state.generating || !(dom.prompt.value.trim() || state.pendingImages.length);
+  dom['send-button'].disabled = state.generating || !state.modelReady || !(dom.prompt.value.trim() || state.pendingImages.length);
   dom['send-button'].hidden = state.generating;
   dom['stop-button'].hidden = !state.generating;
 }
@@ -46,6 +46,7 @@ function updateStatus(text, ready) {
   dom['model-status'].textContent = text;
   dom['model-status'].title = text;
   if (typeof ready === 'boolean') {
+    state.modelReady = ready;
     dom.prompt.disabled = !ready;
     updateSendButton();
   }
@@ -320,7 +321,7 @@ async function saveChat(chat) {
 }
 
 async function submitChat() {
-  if (state.generating) return;
+  if (state.generating || !state.modelReady) return;
   const text = dom.prompt.value.trim();
   const images = state.pendingImages.map((image) => ({ ...image }));
   if (!text && !images.length) return;
@@ -443,7 +444,7 @@ function initializeEvents() {
   dom.prompt.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      if (!state.generating) submitChat();
+      if (!state.generating && state.modelReady) submitChat();
     }
   });
   dom['chat-form'].addEventListener('submit', (event) => {
