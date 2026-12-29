@@ -14,7 +14,7 @@ Este projeto é um laboratório de **IA integrada ao navegador**. Ele usa a [Pro
 - 📋 Colar imagens com **Ctrl + V**, diretamente na caixa de mensagem, ou arrastar imagens para a página.
 - 🌍 Detectar o idioma: geração direta em inglês, espanhol, japonês, alemão ou francês, quando suportados; tradução automática de/para português via Translator API.
 - 🎛️ Controlar criatividade por níveis na versão web. Para **temperature e Top K reais**, instalar a versão extensão.
-- 🛑 Interromper respostas e acompanhar mensagens que chegam em streaming.
+- 🛑 Interromper respostas e acompanhar mensagens que chegam em streaming, com animação enquanto o modelo trabalha.
 - 📦 Exportar um backup JSON do histórico e projetos, inclusive com as imagens.
 
 **Privacidade:** o modelo executa localmente no navegador. O histórico fica na origem atual do navegador (não é sincronizado com contas); o projeto não cria backend nem envia conversas para servidores. Faça backups com frequência: ao remover dados do site, apagar o perfil ou usar outro computador, o histórico não será transferido automaticamente.
@@ -177,3 +177,23 @@ Isso significa que a página nova foi combinada com **arquivos JavaScript/CSS an
 4. Acesse **http://localhost:8080** e use **Ctrl + Shift + R** uma vez.
 5. No Console (F12), verifique `document.documentElement.dataset.chatAppVersion` e `document.documentElement.dataset.chatAppInitialized`.
 6. Se persistir, no DevTools > Network marque *Disable cache* enquanto o DevTools estiver aberto e atualize. **Não use a opção de limpar dados do site**, pois isso excluiria o histórico local do IndexedDB.
+
+## ✨ Interface inspirada no Gemini e tradução progressiva
+
+A interface apresenta o nome **Chrome IA Integrada** com um símbolo colorido de quatro pontas no canto superior esquerdo, navegação lateral, caixa de mensagens arredondada e uma saudação centralizada. O ícone é do próprio projeto, inspirado na linguagem visual de ferramentas de IA; este aplicativo não é o produto Gemini hospedado pelo Google.
+
+**Como o português aparece enquanto o modelo trabalha:**
+
+1. A `LanguageDetector` tenta identificar o idioma da pergunta.
+2. Se o idioma é suportado nativamente pela Prompt API, a resposta usa `promptStreaming()` e aparece conforme os fragmentos chegam.
+3. Para português, o texto da pergunta é traduzido para inglês localmente; o Gemini Nano responde em inglês, também por streaming.
+4. O `SentenceBuffer` reúne pedaços até encontrar uma frase completa (ou um trecho longo, caso não haja pontuação).
+5. O `ProgressiveTranslation` enfileira traduções `en → pt` em ordem, **sem bloquear a chegada de novas partes do modelo**.
+6. Cada frase traduzida é mostrada imediatamente na interface, acompanhada de três pontos animados e uma indicação da etapa atual.
+7. Ao terminar o streaming, o último trecho é traduzido e o histórico é salvo no IndexedDB, inclusive com a resposta original do modelo para reutilização de contexto.
+
+**Importante:** o efeito em português é por **frases/trechos**, não verdadeiramente palavra a palavra. A primeira frase pode demorar enquanto modelo e tradutores são baixados, e o indicador de geração sinaliza isso. A interface atualiza os elementos DOM da resposta sem reconstruir as imagens e todo o histórico a cada fragmento.
+
+O projeto tenta iniciar a preparação dos tradutores `pt ↔ en` no clique de envio, pois o Chrome pode exigir interação do usuário para o download inicial. Caso a instalação não seja permitida ou um par de idiomas esteja indisponível, o erro aparece na interface e não exibe inglês como se fosse português.
+
+**Testes:** `npm run check` e `npm test`. Os testes unitários cobrem segmentação, ordem de tradução assíncrona, cancelamento e falhas. Testes reais exigem o Chrome local com Prompt API e Translator API habilitadas.

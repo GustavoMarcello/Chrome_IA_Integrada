@@ -367,6 +367,7 @@ async function submitChat() {
   if (!text && !images.length) return;
   // Esta chamada ocorre diretamente a partir do gesto de envio, antes de awaits.
   const modelPreparation = ai.prepareModel((message) => updateStatus(message));
+  languages.preparePortuguesePair(text, (message) => updateStatus(message));
   const chat = currentConversation() || makeConversation();
   const priorMessages = chat.messages.filter((message) => message.role === 'user' || (message.role === 'assistant' && !message.error));
   const userMessage = {

@@ -4,6 +4,7 @@ const NAMES = { en: 'inglês', pt: 'português', es: 'espanhol', ja: 'japonês',
 export class LanguageService {
   constructor() {
     this.translators = new Map();
+    this.pendingTranslators = new Map();
     this.detector = null;
   }
 
@@ -41,33 +42,59 @@ export class LanguageService {
     return (navigator.language || 'pt').split('-')[0].toLowerCase();
   }
 
+  /**
+   * A criação de modelos pode exigir ativação transitória do usuário. Quando
+   * o usuário envia a mensagem, antecipamos o carregamento pt↔en sem awaits.
+   */
+  preparePortuguesePair(text, onStatus = () => {}) {
+    if (!('Translator' in globalThis)) return;
+    const locale = (navigator.language || '').toLowerCase();
+    const portuguese = /[ãõç]/i.test(text) ||
+      /\b(você|quero|poderia|estou|como|qual|explique|obrigad[oa])\b/i.test(text) ||
+      locale.startsWith('pt');
+    if (!portuguese) return;
+    this.getTranslator('pt', 'en', onStatus).catch(() => {});
+    this.getTranslator('en', 'pt', onStatus).catch(() => {});
+  }
+
+  getTranslator(from, to, onStatus = () => {}) {
+    const key = from + ':' + to;
+    if (this.translators.has(key)) return Promise.resolve(this.translators.get(key));
+    if (this.pendingTranslators.has(key)) return this.pendingTranslators.get(key);
+    if (!('Translator' in globalThis)) {
+      return Promise.reject(new Error('A Translator API não está disponível neste Chrome.'));
+    }
+
+    const create = Translator.create({
+      sourceLanguage: from,
+      targetLanguage: to,
+      monitor(monitor) {
+        monitor.addEventListener('downloadprogress', (event) => {
+          onStatus('Baixando tradutor: ' + Math.round(event.loaded * 100) + '%');
+        });
+      }
+    });
+    const pending = create.then((translator) => {
+      this.translators.set(key, translator);
+      this.pendingTranslators.delete(key);
+      return translator;
+    }, (error) => {
+      this.pendingTranslators.delete(key);
+      throw error;
+    });
+    this.pendingTranslators.set(key, pending);
+    return pending;
+  }
+
   async translate(text, from, to, onStatus = () => {}, signal) {
     if (!text || from === to) return text;
     if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
     if (!('Translator' in globalThis)) {
       throw new Error('A Translator API não está disponível para traduzir ' + this.label(from) + ' → ' + this.label(to) + '.');
     }
-
-    const options = { sourceLanguage: from, targetLanguage: to };
-    const key = from + ':' + to;
-    let translator = this.translators.get(key);
-    if (!translator) {
-      const availability = await Translator.availability(options);
-      if (availability === 'unavailable') {
-        throw new Error('O Chrome não oferece tradução ' + this.label(from) + ' → ' + this.label(to) + ' neste dispositivo.');
-      }
-      onStatus('Preparando tradução ' + this.label(from) + ' → ' + this.label(to) + '…');
-      translator = await Translator.create({
-        ...options,
-        monitor(monitor) {
-          monitor.addEventListener('downloadprogress', (event) => {
-            onStatus('Baixando tradutor: ' + Math.round(event.loaded * 100) + '%');
-          });
-        }
-      });
-      this.translators.set(key, translator);
-    }
-
+    onStatus('Traduzindo ' + this.label(from) + ' → ' + this.label(to) + '…');
+    const translator = await this.getTranslator(from, to, onStatus);
+    if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
     const output = await translator.translate(text);
     if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
     return output;
