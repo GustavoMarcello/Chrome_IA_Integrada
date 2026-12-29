@@ -248,3 +248,5 @@ O Language Detector API do Chrome pode errar em frases curtas. Nesta versão, o 
 - "how can I become a better engineer?" → inglês
 
 A aplicação também ignora turnos com erros ao reconstruir o histórico do modelo e, para erros genéricos do Chrome antes de qualquer texto ser exibido, tenta uma única recuperação da sessão usando um contexto menor. O histórico salvo no IndexedDB permanece intacto. Se a geração já começou, **não** tenta novamente para evitar respostas duplicadas. Se persistir, consulte \`chrome://on-device-internals\`.
+
+Quando uma conversa antiga contém turnos classificados incorretamente (por exemplo, espanhol em vez de português) e a tradução desses turnos falha, o sistema ignora **apenas o par de mensagens incompatível** na sessão nova, preservando o histórico original no IndexedDB e mantendo os demais pares para contexto. Isso evita que uma tradução antiga bloqueie todas as próximas perguntas.

@@ -129,3 +129,43 @@ test('não reinicia geração após já ter mostrado texto ao usuário', async (
     assert.deepEqual(tokens,['Partial']);
   } finally { mock.restore(); }
 });
+
+
+test('histórico com tradução antiga indisponível não bloqueia conversa atual', async () => {
+  const mock = mockChrome();
+  try {
+    // Pular a falha genérica forçada no primeiro prompt para este teste.
+    // Aqui validamos apenas que a construção do histórico elimina o par inválido.
+    let createOptions;
+    const originalCreate = globalThis.LanguageModel.create;
+    globalThis.LanguageModel.create = async (options) => {
+      createOptions = options;
+      return {
+        promptStreaming: async function* () { yield 'OK'; },
+        destroy() {}
+      };
+    };
+    const languages = {
+      ...fakeLanguages,
+      translateHistoricalMessage: async (message) => {
+        if (message.modelLanguage === 'es') throw new Error('Tradução es->en indisponível');
+        return message.modelText || message.text;
+      }
+    };
+    const ai = new AIService(languages);
+    const input = request([]);
+    input.priorMessages = [
+      { id:'u1',role:'user',text:'Clothes for New Year',modelLanguage:'en' },
+      { id:'a1',role:'assistant',text:'What is the occasion?',modelLanguage:'en' },
+      { id:'u2',role:'user',text:'virada de ano mano',modelLanguage:'es' },
+      { id:'a2',role:'assistant',text:'Fiesta para fin de año',modelLanguage:'es' }
+    ];
+    const result = await ai.generate(input);
+    assert.equal(result.text,'OK');
+    assert.equal(createOptions.initialPrompts.length,3, 'system + one complete earlier pair');
+    assert.equal(createOptions.initialPrompts[1].role,'user');
+    assert.equal(createOptions.initialPrompts[2].role,'assistant');
+    ai.releaseSession();
+    globalThis.LanguageModel.create = originalCreate;
+  } finally { mock.restore(); }
+});

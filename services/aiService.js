@@ -310,21 +310,39 @@ export class AIService {
         );
         const history = [];
         let historicImages = 0;
-        for (const message of recent) {
-          if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
-          const text = await this.languages.translateHistoricalMessage(
-            message, targetLanguage, translateStatus, signal
-          );
-          if (!text && !message.images?.length) continue;
-          const parts = [{ type: 'text', value: text || 'Image attached.' }];
-          if (message.role === 'user' && historicImages < 2) {
-            for (const image of (message.images || [])) {
-              if (historicImages >= 2) break;
-              parts.push({ type: 'image', value: image.blob });
-              historicImages++;
+        for (let index = 0; index + 1 < recent.length; index += 2) {
+          // O histórico deve conter pares completos. Se um turno antigo
+          // estiver em idioma não suportado ou falhar na tradução, ignoramos
+          // somente esse par, sem deixar uma mensagem solta no modelo.
+          const pair = recent.slice(index, index + 2);
+          const entries = [];
+          let imagesInPair = 0;
+          try {
+            for (const message of pair) {
+              if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+              const text = await this.languages.translateHistoricalMessage(
+                message, targetLanguage, translateStatus, signal
+              );
+              if (!text && !message.images?.length) throw new Error('Turno sem texto ou imagem');
+              const parts = [{ type: 'text', value: text || 'Image attached.' }];
+              if (message.role === 'user' && historicImages + imagesInPair < 2) {
+                for (const image of (message.images || [])) {
+                  if (historicImages + imagesInPair >= 2) break;
+                  parts.push({ type: 'image', value: image.blob });
+                  imagesInPair++;
+                }
+              }
+              entries.push({ role: message.role, content: parts.length === 1 ? parts[0].value : parts });
             }
+            history.push(...entries);
+            historicImages += imagesInPair;
+          } catch (error) {
+            if (signal.aborted || error.name === 'AbortError') throw error;
+            // Evita que uma mensagem antiga (ex.: espanhol detectado errado)
+            // impeça o usuário de continuar a conversa atual.
+            console.warn('Turno anterior incompatível ignorado ao recuperar contexto:', error);
+            onStatus('Recuperando contexto: uma mensagem antiga foi ignorada…');
           }
-          history.push({ role: message.role, content: parts.length === 1 ? parts[0].value : parts });
         }
         const { options: modelOptions, availability, samplingEnabled: enabled } =
           await this.chooseOptions(baseOptions, settings);
