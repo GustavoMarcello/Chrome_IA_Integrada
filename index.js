@@ -325,6 +325,8 @@ async function submitChat() {
   const text = dom.prompt.value.trim();
   const images = state.pendingImages.map((image) => ({ ...image }));
   if (!text && !images.length) return;
+  // Esta chamada ocorre diretamente a partir do gesto de envio, antes de awaits.
+  const modelPreparation = ai.prepareModel((message) => updateStatus(message));
   const chat = currentConversation() || makeConversation();
   const priorMessages = chat.messages.filter((message) => message.role === 'user' || (message.role === 'assistant' && !message.error));
   const userMessage = {
@@ -355,7 +357,7 @@ async function submitChat() {
 
   try {
     const result = await ai.generate({
-      userMessage, priorMessages, settings, signal,
+      userMessage, priorMessages, settings, signal, modelPreparation,
       onToken(value, direct) {
         assistantMessage.text = value;
         if (direct) renderMessages();

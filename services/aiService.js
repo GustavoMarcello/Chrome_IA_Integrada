@@ -31,6 +31,8 @@ export class AIService {
     this.session = null;
     this.extensionParams = null;
     this.isExtension = Boolean(globalThis.chrome?.runtime?.id);
+    this.needsDownload = false;
+    this.preparationPromise = null;
   }
 
   async checkRequirements() {
@@ -47,6 +49,7 @@ export class AIService {
         expectedInputs: [{ type: 'text', languages: ['en'] }],
         expectedOutputs: [{ type: 'text', languages: ['en'] }]
       });
+      this.needsDownload = availability === 'downloadable' || availability === 'downloading';
       return {
         ready: availability !== 'unavailable',
         text: availability === 'available' ? 'Modelo local pronto' :
@@ -56,6 +59,32 @@ export class AIService {
     } catch (error) {
       return { ready: false, text: 'Falha ao consultar modelo: ' + error.message };
     }
+  }
+
+  prepareModel(onStatus = () => {}) {
+    // Começa a criação no clique do usuário: o Chrome exige ativação do usuário
+    // para iniciar o primeiro download, antes de operações assíncronas de storage/tradução.
+    if (!this.needsDownload) return Promise.resolve();
+    if (!this.preparationPromise) {
+      this.preparationPromise = LanguageModel.create({
+        expectedInputs: [{ type: 'text', languages: ['en'] }],
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+        monitor(monitor) {
+          monitor.addEventListener('downloadprogress', (event) => {
+            onStatus('Baixando modelo local: ' + Math.round(event.loaded * 100) + '%');
+          });
+        }
+      }).then((session) => {
+        session.destroy();
+        this.needsDownload = false;
+      }).catch((error) => {
+        this.preparationPromise = null;
+        throw error;
+      });
+      // Evita rejeição não tratada antes de generate() aguardar o resultado.
+      this.preparationPromise.catch(() => {});
+    }
+    return this.preparationPromise;
   }
 
   async getParameterCapabilities() {
@@ -81,11 +110,28 @@ export class AIService {
     return { samplingMode: approximateSampling(settings.temperature) };
   }
 
-  async generate({ userMessage, priorMessages, settings, signal, onToken, onStatus }) {
+  async generate({ userMessage, priorMessages, settings, signal, onToken, onStatus, modelPreparation }) {
     if (!('LanguageModel' in globalThis)) throw new Error('Prompt API indisponível.');
     const original = userMessage.text || (userMessage.images?.length ? 'Descreva esta imagem e ajude com ela.' : '');
     const detectedLanguage = await this.languages.detect(original);
-    const targetLanguage = this.languages.modelLanguage(detectedLanguage);
+    let targetLanguage = this.languages.modelLanguage(detectedLanguage);
+    if (targetLanguage !== 'en') {
+      try {
+        const directOptions = {
+          expectedInputs: [
+            { type: 'text', languages: ['en', targetLanguage] },
+            ...(userMessage.images?.length || priorMessages.some(m => m.images?.length) ? [{ type: 'image' }] : [])
+          ],
+          expectedOutputs: [{ type: 'text', languages: [targetLanguage] }]
+        };
+        if (await LanguageModel.availability(directOptions) === 'unavailable') {
+          targetLanguage = 'en';
+        }
+      } catch {
+        targetLanguage = 'en';
+      }
+    }
+    if (modelPreparation) await modelPreparation;
     const translateStatus = (text) => onStatus(text);
     const question = detectedLanguage === targetLanguage
       ? original
