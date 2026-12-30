@@ -2,7 +2,7 @@
  * Cada conversa e projeto fica no IndexedDB da origem atual (localhost ou chrome-extension://).
  * Blobs de imagens são persistidos sem conversão para base64.
  */
-import { normalizeSavedConversation, hasStaleGenerationState } from './conversationState.js?v=chat-ui-20261229-8';
+import { normalizeSavedConversation, hasStaleGenerationState } from './conversationState.js';
 
 export class StorageService {
   constructor() {
@@ -91,6 +91,30 @@ export class StorageService {
   saveProject(data) { return this.put('projects', data); }
   deleteConversation(id) { return this.delete('conversations', id); }
   deleteProject(id) { return this.delete('projects', id); }
+
+  // Either all project conversations are removed, or none are.
+  async deleteProjectCascade(projectId) {
+    const db = await this.open();
+    return new Promise((resolve,reject) => {
+      const tx = db.transaction(['conversations','projects'],'readwrite');
+      const conversations = tx.objectStore('conversations');
+      const index = conversations.index('byProject');
+      const request = index.openCursor(IDBKeyRange.only(projectId));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) {
+          tx.objectStore('projects').delete(projectId);
+          return;
+        }
+        cursor.delete();
+        cursor.continue();
+      };
+      request.onerror = () => tx.abort();
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error || new Error('Exclusão não concluída; histórico preservado.'));
+      tx.onerror = () => reject(tx.error || new Error('Falha ao excluir projeto.'));
+    });
+  }
 
   async requestPersistence() {
     if (!navigator.storage?.persist) return false;
