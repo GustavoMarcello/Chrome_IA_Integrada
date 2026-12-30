@@ -1,5 +1,6 @@
-import { LanguageService } from './languageService.js?v=chat-ui-20261229-7';
-import { SentenceBuffer, ProgressiveTranslation, StreamAccumulator, removeDuplicateTranslation } from './translationStreamService.js?v=chat-ui-20261229-7';
+import { LanguageService } from './languageService.js';
+import { createProvider } from '../providers/providerRegistry.js';
+import { SentenceBuffer, ProgressiveTranslation, StreamAccumulator, removeDuplicateTranslation } from './translationStreamService.js';
 
 export function buildSystemInstruction({ language, answerLength = 'short', translateOutput = false }) {
   const lengthRules = {
@@ -66,8 +67,9 @@ export function selectRecentContext(messages, maxCharacters = 14000, maxMessages
 }
 
 export class AIService {
-  constructor(languageService = new LanguageService()) {
+  constructor(languageService = new LanguageService(), { provider = createProvider() } = {}) {
     this.languages = languageService;
+    this.provider = provider;
     this.session = null;
     this.sessionRecord = null;
     this.extensionParams = null;
@@ -80,7 +82,7 @@ export class AIService {
     const previous = this.session;
     this.session = null;
     this.sessionRecord = null;
-    try { previous?.destroy(); } catch { /* Sessão já encerrada */ }
+    try { this.provider.destroySession(previous); } catch { /* Sessão já encerrada */ }
   }
 
   async checkRequirements() {
@@ -88,7 +90,7 @@ export class AIService {
       ready: false, availability: 'unavailable',
       text: 'Use http://localhost:8080 ou HTTPS para acessar a IA local.'
     };
-    if (!('LanguageModel' in globalThis)) return {
+    if (!this.provider.isAvailable()) return {
       ready: false, availability: 'unavailable',
       text: 'Prompt API não encontrada. Ative chrome://flags/#prompt-api e reinicie o Chrome.'
     };
@@ -96,7 +98,7 @@ export class AIService {
       return { ready: true, availability: 'available', text: 'Modelo local pronto' };
     }
     try {
-      const availability = await LanguageModel.availability({
+      const availability = await this.provider.availability({
         expectedInputs: [{ type: 'text', languages: ['en'] }],
         expectedOutputs: [{ type: 'text', languages: ['en'] }]
       });
@@ -122,7 +124,7 @@ export class AIService {
     if (!this.needsDownload || this.session) return Promise.resolve();
     if (!this.preparationPromise) {
       onStatus('Primeiro uso: preparando o download do modelo local. Nos próximos usos, normalmente não será necessário.');
-      this.preparationPromise = LanguageModel.create({
+      this.preparationPromise = this.provider.createSession({
         expectedInputs: [{ type: 'text', languages: ['en'] }],
         expectedOutputs: [{ type: 'text', languages: ['en'] }],
         monitor(monitor) {
@@ -132,7 +134,7 @@ export class AIService {
           });
         }
       }).then((temporarySession) => {
-        temporarySession.destroy();
+        this.provider.destroySession(temporarySession);
         this.needsDownload = false;
         this.preparationPromise = null;
         onStatus('Download concluído. Preparando sua resposta…');
@@ -146,15 +148,9 @@ export class AIService {
   }
 
   async getParameterCapabilities() {
-    if (this.isExtension && typeof LanguageModel?.params === 'function') {
-      try {
-        this.extensionParams = await LanguageModel.params();
-        return { numeric: true, params: this.extensionParams };
-      } catch (error) {
-        console.warn('Parâmetros numéricos indisponíveis:', error.message);
-      }
-    }
-    return { numeric: false, params: null };
+    const params = await this.provider.numericParameters();
+    this.extensionParams = params;
+    return { numeric: Boolean(params), params };
   }
 
   getSamplingOptions(settings) {
@@ -183,20 +179,20 @@ export class AIService {
     let samplingEnabled = true;
     let availability;
     try {
-      availability = await LanguageModel.availability(options);
+      availability = await this.provider.availability(options);
       if (availability === 'unavailable' && this.extensionParams) {
         throw new Error('O modelo ou os parâmetros configurados estão indisponíveis.');
       }
       if (availability === 'unavailable') {
         options = baseOptions;
         samplingEnabled = false;
-        availability = await LanguageModel.availability(options);
+        availability = await this.provider.availability(options);
       }
     } catch (error) {
       if (this.extensionParams) throw error;
       options = baseOptions;
       samplingEnabled = false;
-      availability = await LanguageModel.availability(options);
+      availability = await this.provider.availability(options);
     }
     if (availability === 'unavailable') {
       throw new Error('O Chrome não oferece este modelo para o idioma ou modalidade da mensagem.');
@@ -235,7 +231,7 @@ export class AIService {
     conversationId, assistantMessageId, userMessage, priorMessages, settings,
     signal, onToken, onStatus, modelPreparation, compactHistory = false, conversationLanguage
   }) {
-    if (!('LanguageModel' in globalThis)) throw new Error('Prompt API indisponível.');
+    if (!this.provider.isAvailable()) throw new Error('Provedor de IA indisponível.');
 
     try {
       const original = userMessage.text ||
@@ -246,7 +242,7 @@ export class AIService {
       const detectedLanguage = await this.languages.detect(original, {
         previousLanguage: lastKnownLanguage || conversationLanguage
       });
-      let targetLanguage = this.languages.modelLanguage(detectedLanguage);
+      let targetLanguage = this.provider.supportsLanguage(detectedLanguage) ? detectedLanguage : 'en';
 
       if (targetLanguage !== 'en' &&
           !(this.sessionRecord?.conversationId === conversationId &&
@@ -260,7 +256,7 @@ export class AIService {
             ],
             expectedOutputs: [{ type: 'text', languages: [targetLanguage] }]
           };
-          if (await LanguageModel.availability(directOptions) === 'unavailable') targetLanguage = 'en';
+          if (await this.provider.availability(directOptions) === 'unavailable') targetLanguage = 'en';
         } catch {
           targetLanguage = 'en';
         }
@@ -281,6 +277,9 @@ export class AIService {
       const hasImages = Boolean(
         userMessage.images?.length || priorMessages.some((message) => message.images?.length)
       );
+      if (hasImages && !this.provider.supportsImages()) {
+        throw new Error('O modelo selecionado não aceita imagens.');
+      }
       const expectedInputs = [
         { type: 'text', languages: targetLanguage === 'en' ? ['en'] : ['en', targetLanguage] }
       ];
@@ -290,7 +289,7 @@ export class AIService {
         expectedOutputs: [{ type: 'text', languages: [targetLanguage] }]
       };
       const configKey = JSON.stringify({
-        targetLanguage, hasImages,
+        providerId: this.provider.id, targetLanguage, hasImages,
         temperature: settings.temperature, topK: settings.topK,
         answerLength: settings.answerLength || 'short'
       });
@@ -375,11 +374,11 @@ export class AIService {
           } : {})
         };
         try {
-          this.session = await LanguageModel.create(options);
+          this.session = await this.provider.createSession(options);
         } catch (error) {
           if (error.name === 'QuotaExceededError' && history.length > 1) {
             onStatus('Ajustando o histórico ao limite de memória do modelo…');
-            this.session = await LanguageModel.create({
+            this.session = await this.provider.createSession({
               ...options,
               initialPrompts: [system, ...history.slice(-Math.floor(history.length / 2))]
             });
@@ -387,7 +386,7 @@ export class AIService {
             samplingEnabled = false;
             const fallback = { ...options };
             delete fallback.samplingMode;
-            this.session = await LanguageModel.create(fallback);
+            this.session = await this.provider.createSession(fallback);
           } else {
             throw error;
           }
@@ -438,8 +437,8 @@ export class AIService {
       const accumulator = new StreamAccumulator();
       const wantsTranslation = /\b(translate|translation|traduza|traduzir|tradução|traducao|traduce|traducción)\b/i.test(original);
       let response = '';
-      const stream = this.session.promptStreaming(
-        [{ role: 'user', content: promptParts }], { signal }
+      const stream = this.provider.stream(
+        this.session, [{ role: 'user', content: promptParts }], { signal }
       );
       for await (const chunk of stream) {
         if (signal.aborted) throw new DOMException('Cancelado', 'AbortError');
