@@ -226,3 +226,12 @@ A aplicação agora tem adaptadores de modelo em `providers/`: contrato `AIProvi
 ## 🛡️ Segurança no primeiro refactor
 
 O servidor local aceita exclusivamente recursos estáticos da aplicação e conexões com Host local, com CSP e proteções de MIME/clickjacking. Não publica arquivos internos, testes ou credenciais. A pasta `node_modules` foi removida do versionamento e não há dependências npm de terceiros necessárias para a versão web: o servidor usa módulos nativos do Node.js. Arquivos privados permanecem locais. Você ainda deve proteger seu perfil Chrome e backups porque o histórico é local e não criptografado pelo app.
+
+
+### Refactor v1 — para quem quer estudar a arquitetura
+
+- [Visão da arquitetura](docs/ARCHITECTURE.md): separação de módulos, injeção de provedores e fluxo de mensagens.
+- [Auditoria e recomendações de segurança](SECURITY.md): medidas implementadas e riscos remanescentes.
+- [Contrato dos provedores](providers/README.md): como desenvolver suporte a outro modelo.
+
+O código atual roda somente com os módulos nativos do Node.js; `npm ci` continua disponível para garantir consistência da instalação, mesmo sem pacotes npm de terceiros.
