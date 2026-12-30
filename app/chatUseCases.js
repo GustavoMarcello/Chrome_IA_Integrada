@@ -1,4 +1,4 @@
-import { selectCompletedTurns } from '../services/aiService.js';
+import { selectCompletedTurns } from '../services/conversationContext.js';
 
 export function createChatUseCases({
   dom,state,storage,ai,languages,notify,renderAll,updateStatus,updateStreamingMessage,
