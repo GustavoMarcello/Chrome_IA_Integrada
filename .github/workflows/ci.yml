@@ -34,3 +34,17 @@ jobs:
           curl --fail -I http://localhost:8080/index.js
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/package.json)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/README.md)" = 404
+  validate-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Check syntax
+        run: npm run check
+      - name: Unit and security tests on Windows
+        run: npm test
