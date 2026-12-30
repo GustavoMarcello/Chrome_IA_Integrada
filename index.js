@@ -6,13 +6,14 @@ import { createConversationActions } from './app/conversationActions.js';
 import { createChatUseCases } from './app/chatUseCases.js';
 import { createAppState } from './app/state.js';
 import { loadSettings, saveSettings } from './app/settingsRepository.js';
+import { createSettingsPanelController } from './app/settingsPanel.js';
 
 const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
   'close-sidebar', 'open-sidebar', 'export-backup', 'current-project-label', 'model-status',
   'settings-toggle', 'settings-panel', 'parameter-mode', 'answer-length', 'temperature', 'temperature-value',
-  'topk', 'topk-value', 'parameter-notice', 'chat-stage', 'welcome-view', 'messages',
+  'topk', 'topk-value', 'parameter-notice', 'settings-change-hint', 'chat-stage', 'welcome-view', 'messages',
   'notice', 'chat-form', 'image-tray', 'prompt', 'send-button', 'stop-button',
   'confirm-dialog', 'confirm-title', 'confirm-description', 'project-dialog', 'project-form',
   'project-name'
@@ -107,25 +108,30 @@ function initializeEvents() {
   dom['open-sidebar'].addEventListener('click', () => dom.sidebar.classList.add('sidebar-open'));
   dom['close-sidebar'].addEventListener('click', closeSidebar);
   dom['export-backup'].addEventListener('click', exportBackup);
-  dom['settings-toggle'].addEventListener('click', () => {
-    dom['settings-panel'].hidden = !dom['settings-panel'].hidden;
-    dom['settings-toggle'].setAttribute('aria-expanded', String(!dom['settings-panel'].hidden));
+  const settingsPanel = createSettingsPanelController({
+    panel: dom['settings-panel'],
+    toggle: dom['settings-toggle'],
+    changeHint: dom['settings-change-hint'],
+    doc: document,
+    isGenerating: () => state.generating
   });
 
-  dom['answer-length'].addEventListener('change', () => {
-    state.settings.answerLength = dom['answer-length'].value;
+  function changeSetting(key, value) {
+    if (state.settings[key] === value) return;
+    state.settings[key] = value;
     saveSettings(state.settings);
     updateSettingsUI();
+    settingsPanel.notifySettingsChanged();
+  }
+
+  dom['answer-length'].addEventListener('change', () => {
+    changeSetting('answerLength', dom['answer-length'].value);
   });
   dom.temperature.addEventListener('input', () => {
-    state.settings.temperature = Number(dom.temperature.value);
-    saveSettings(state.settings);
-    updateSettingsUI();
+    changeSetting('temperature', Number(dom.temperature.value));
   });
   dom.topk.addEventListener('input', () => {
-    state.settings.topK = Number(dom.topk.value);
-    saveSettings(state.settings);
-    updateSettingsUI();
+    changeSetting('topK', Number(dom.topk.value));
   });
   dom.prompt.addEventListener('input', updateSendButton);
   dom.prompt.addEventListener('keydown', (event) => {

@@ -109,6 +109,7 @@ button:disabled { opacity: .48; cursor: not-allowed; }
 .setting output { color: var(--accent); font-variant-numeric: tabular-nums; }
 .setting input { width: 100%; accent-color: #879fe7; }
 .settings-note { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid #44495a; }
+.settings-change-hint { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #bac8ed; }
 .chat-stage { flex: 1; overflow: auto; overscroll-behavior: contain; }
 .main-pane.is-empty {
   justify-content: center;
