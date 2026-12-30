@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
 export function createAppState() {
   return {
     projects: [], conversations: [], currentConversationId: null,
-    currentProjectId: null, pendingImages: [], generating: false,
+    currentProjectId: null, pendingImages: [], generating: false, submitting: false,
     activeConversationId: null, activeMessageId: null,
     abortController: null, capabilities: null,
     settings: { ...DEFAULT_SETTINGS }, modelReady: false,
@@ -24,4 +24,9 @@ export function normalizeSettings(input) {
     topK:Number.isFinite(topK) ? Math.max(1,Math.min(40,Math.round(topK))) : DEFAULT_SETTINGS.topK,
     answerLength:['short','balanced','detailed'].includes(input.answerLength) ? input.answerLength : DEFAULT_SETTINGS.answerLength
   };
+}
+
+/** Busy from the first persistent write until the generation is finalized. */
+export function isChatBusy(state) {
+  return Boolean(state.submitting || state.generating);
 }

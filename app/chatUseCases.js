@@ -1,8 +1,9 @@
 import { selectCompletedTurns } from '../services/conversationContext.js';
+import { isChatBusy } from './state.js';
 
 export function createChatUseCases({
   dom,state,storage,ai,languages,notify,renderAll,updateStatus,updateStreamingMessage,
-  currentConversation,generateId,now,clearPendingImages,renderPendingImages
+  currentConversation,generateId,now,clearPendingImages,renderPendingImages,updateSendButton
 }) {
 function makeConversation() {
   const date = now();
@@ -24,14 +25,17 @@ async function saveChat(chat) {
 }
 
 async function submitChat() {
-  if (state.generating || !state.modelReady) return;
+  if (isChatBusy(state) || !state.modelReady) return;
   const text = dom.prompt.value.trim();
   const images = state.pendingImages.map((image) => ({ ...image }));
   if (!text && !images.length) return;
   // Esta chamada ocorre diretamente a partir do gesto de envio, antes de awaits.
   const modelPreparation = ai.prepareModel((message) => updateStatus(message));
   languages.preparePortuguesePair(text, (message) => updateStatus(message));
-  const chat = currentConversation() || makeConversation();
+  const existingConversation = currentConversation();
+  const chat = existingConversation || makeConversation();
+  const oldTitle = chat.title;
+  const oldUpdatedAt = chat.updatedAt;
   const priorMessages = selectCompletedTurns(chat.messages);
   const userMessage = {
     id: generateId(), role: 'user', text, images, createdAt: now()
@@ -40,13 +44,24 @@ async function submitChat() {
   chat.messages.push(userMessage);
   dom.prompt.value = '';
   clearPendingImages();
+  // Bloqueia reenvio, navegação e exclusões antes do primeiro await.
+  state.submitting = true;
+  updateSendButton();
   try {
     await saveChat(chat); // Salvar a pergunta antes de chamar o modelo.
   } catch (error) {
     chat.messages.pop();
+    chat.title = oldTitle;
+    chat.updatedAt = oldUpdatedAt;
+    if (!existingConversation) {
+      state.conversations = state.conversations.filter(item => item.id !== chat.id);
+      state.currentConversationId = null;
+    }
     dom.prompt.value = text;
     state.pendingImages = images;
+    state.submitting = false;
     renderPendingImages();
+    renderAll();
     notify('Falha ao salvar a pergunta: ' + error.message, 0);
     return;
   }
@@ -55,6 +70,7 @@ async function submitChat() {
   chat.messages.push(assistantMessage);
   state.abortController = new AbortController();
   state.generating = true;
+  state.submitting = false;
   state.activeConversationId = chat.id;
   state.activeMessageId = assistantMessage.id;
   const signal = state.abortController.signal;

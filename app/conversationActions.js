@@ -1,3 +1,5 @@
+import { isChatBusy } from './state.js';
+
 export function createConversationActions({dom,state,storage,ai,notify,renderAll,clearPendingImages,closeSidebar}) {
 function confirmAction(title, description, action) {
   dom['confirm-title'].textContent = title;
@@ -17,7 +19,7 @@ function confirmAction(title, description, action) {
 }
 
 function removeConversation(chat) {
-  if (state.generating) return notify('Interrompa a geração antes de excluir.');
+  if (isChatBusy(state)) return notify('Finalize o envio atual antes de excluir.');
   confirmAction('Excluir conversa?', 'A conversa “' + chat.title + '” e todas as imagens dela serão apagadas deste navegador. Essa ação não pode ser desfeita.', async () => {
     if (state.currentConversationId === chat.id) ai.releaseSession();
     await storage.deleteConversation(chat.id);
@@ -28,7 +30,7 @@ function removeConversation(chat) {
   });
 }
 function removeProject(project) {
-  if (state.generating) return notify('Interrompa a geração antes de excluir.');
+  if (isChatBusy(state)) return notify('Finalize o envio atual antes de excluir.');
   const children = state.conversations.filter((chat) => chat.projectId === project.id);
   confirmAction('Excluir projeto?', 'O projeto “' + project.name + '” será excluído junto com suas ' + children.length + ' conversa(s). Esta ação é definitiva.', async () => {
     if (state.currentProjectId === project.id) ai.releaseSession();
@@ -43,7 +45,7 @@ function removeProject(project) {
 }
 
 function createNewChat() {
-  if (state.generating) return notify('Interrompa a geração antes de criar outra conversa.');
+  if (isChatBusy(state)) return notify('Finalize o envio atual antes de criar outra conversa.');
   ai.releaseSession();
   clearPendingImages();
   dom.prompt.value = '';

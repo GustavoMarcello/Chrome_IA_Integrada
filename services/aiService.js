@@ -15,7 +15,6 @@ export class AIService {
     this.session = null;
     this.sessionRecord = null;
     this.extensionParams = null;
-    this.isExtension = Boolean(globalThis.chrome?.runtime?.id);
     this.needsDownload = false;
     this.preparationPromise = null;
   }

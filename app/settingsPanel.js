@@ -27,8 +27,13 @@ export function createSettingsPanelController({
   doc.addEventListener('keydown', handleEscape);
 
   return {
-    notifySettingsChanged() {
+    notifySettingsChanged({ persisted = true } = {}) {
       changeHint.hidden = !isGenerating();
+      if (!changeHint.hidden) {
+        changeHint.textContent = persisted
+          ? 'Configurações salvas. As alterações serão aplicadas à próxima resposta.'
+          : 'Alteração aplicada à próxima resposta, mas não pôde ser salva neste navegador.';
+      }
     },
     setOpen
   };

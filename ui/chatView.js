@@ -1,4 +1,5 @@
 import { renderMarkdown } from '../services/markdownService.js';
+import { isChatBusy } from '../app/state.js';
 
 export function createChatView({dom,state,ai,notify,currentConversation,updateSendButton,closeSidebar,removeConversation,removeProject}) {
 function makeNavItem(title, icon, selected, onSelect, onDelete, label) {
@@ -38,6 +39,7 @@ function renderNavigation() {
   all.type = 'button';
   all.textContent = '⌂  Todas as conversas';
   all.addEventListener('click', () => {
+    if (isChatBusy(state)) return notify('Finalize o envio atual antes de trocar de conversa.');
     ai.releaseSession();
     state.currentProjectId = null;
     state.currentConversationId = null;
@@ -50,7 +52,7 @@ function renderNavigation() {
     dom['project-list'].appendChild(makeNavItem(
       project.name, '▤', state.currentProjectId === project.id,
       () => {
-        if (state.generating) return notify('Interrompa a geração antes de trocar de projeto.');
+        if (isChatBusy(state)) return notify('Finalize o envio atual antes de trocar de projeto.');
         ai.releaseSession();
         state.currentProjectId = project.id;
         state.currentConversationId = null;
@@ -76,7 +78,7 @@ function renderNavigation() {
     dom['conversation-list'].appendChild(makeNavItem(
       chat.title, '▱', state.currentConversationId === chat.id,
       () => {
-        if (state.generating) return notify('Interrompa a resposta antes de mudar de conversa.');
+        if (isChatBusy(state)) return notify('Finalize o envio atual antes de trocar de conversa.');
         if (state.currentConversationId !== chat.id) ai.releaseSession();
         state.currentConversationId = chat.id;
         state.currentProjectId = chat.projectId ?? null;

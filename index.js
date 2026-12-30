@@ -4,7 +4,7 @@ import { StorageService } from './services/storageService.js';
 import { createChatView } from './ui/chatView.js';
 import { createConversationActions } from './app/conversationActions.js';
 import { createChatUseCases } from './app/chatUseCases.js';
-import { createAppState } from './app/state.js';
+import { createAppState, isChatBusy } from './app/state.js';
 import { loadSettings, saveSettings } from './app/settingsRepository.js';
 import { createSettingsPanelController } from './app/settingsPanel.js';
 
@@ -38,7 +38,7 @@ function notify(message, timeout = 6500) {
   }
 }
 function updateSendButton() {
-  dom['send-button'].disabled = state.generating || !state.modelReady || !(dom.prompt.value.trim() || state.pendingImages.length);
+  dom['send-button'].disabled = isChatBusy(state) || !state.modelReady || !(dom.prompt.value.trim() || state.pendingImages.length);
   dom['send-button'].hidden = state.generating;
   dom['stop-button'].hidden = !state.generating;
 }
@@ -68,7 +68,7 @@ actions = createConversationActions({
 const { removeConversation, removeProject, createNewChat } = actions;
 const { submitChat } = createChatUseCases({
   dom,state,storage,ai,languages,notify,renderAll,updateStatus,updateStreamingMessage,
-  currentConversation,generateId,now,clearPendingImages,renderPendingImages
+  currentConversation,generateId,now,clearPendingImages,renderPendingImages,updateSendButton
 });
 
 
@@ -119,9 +119,9 @@ function initializeEvents() {
   function changeSetting(key, value) {
     if (state.settings[key] === value) return;
     state.settings[key] = value;
-    saveSettings(state.settings);
+    const persisted = saveSettings(state.settings);
     updateSettingsUI();
-    settingsPanel.notifySettingsChanged();
+    settingsPanel.notifySettingsChanged({ persisted });
   }
 
   dom['answer-length'].addEventListener('change', () => {
@@ -137,7 +137,7 @@ function initializeEvents() {
   dom.prompt.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      if (!state.generating && state.modelReady) submitChat();
+      if (!isChatBusy(state) && state.modelReady) submitChat();
     }
   });
   dom['chat-form'].addEventListener('submit', (event) => {
@@ -174,7 +174,7 @@ function initializeEvents() {
   });
 
   dom['new-project'].addEventListener('click', () => {
-    if (state.generating) return notify('Interrompa a geração antes de criar um projeto.');
+    if (isChatBusy(state)) return notify('Finalize o envio atual antes de criar um projeto.');
     dom['project-name'].value = '';
     dom['project-dialog'].showModal();
     dom['project-name'].focus();
@@ -182,6 +182,7 @@ function initializeEvents() {
   dom['project-form'].addEventListener('submit', async (event) => {
     // O formulário pertence ao dialog; fechar manualmente somente após salvar.
     event.preventDefault();
+    if (isChatBusy(state)) return notify('Finalize o envio atual antes de criar um projeto.');
     const name = dom['project-name'].value.trim();
     if (!name) return;
     const date = now();

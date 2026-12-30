@@ -55,7 +55,6 @@ export class ProgressiveTranslation {
     this.text = '';
     this.error = null;
     this.queue = Promise.resolve();
-    this.count = 0;
   }
 
   enqueue(source) {
@@ -70,7 +69,6 @@ export class ProgressiveTranslation {
         // Preserva separação entre frases, sem duplicar espaços de forma invisível.
         const separator = suffix || ' ';
         this.text += translated.trimEnd() + separator;
-        this.count++;
         this.onProgress(this.text.trimEnd());
       } catch (error) {
         this.error = error;
