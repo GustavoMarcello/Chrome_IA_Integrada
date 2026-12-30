@@ -1,4 +1,5 @@
 import { languageHint, detectedLanguage } from './languageHints.js';
+import { translateTextPreservingCode } from './translateTextPreservingCode.js';
 const DIRECT_LANGUAGES = new Set(['en', 'es', 'ja', 'de', 'fr']);
 const NAMES = { en: 'inglês', pt: 'português', es: 'espanhol', ja: 'japonês', de: 'alemão', fr: 'francês' };
 
@@ -104,7 +105,7 @@ export class LanguageService {
     onStatus('Traduzindo ' + this.label(from) + ' → ' + this.label(to) + '…');
     const translator = await this.getTranslator(from, to, onStatus);
     if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
-    const output = await translator.translate(text);
+    const output = await translateTextPreservingCode(text, piece => translator.translate(piece), signal);
     if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
     return output;
   }
