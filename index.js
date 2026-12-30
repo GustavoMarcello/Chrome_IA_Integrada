@@ -4,7 +4,8 @@ import { StorageService } from './services/storageService.js';
 import { createChatView } from './ui/chatView.js';
 import { createConversationActions } from './app/conversationActions.js';
 import { createChatUseCases } from './app/chatUseCases.js';
-import { createAppState, normalizeSettings } from './app/state.js';
+import { createAppState } from './app/state.js';
+import { loadSettings, saveSettings } from './app/settingsRepository.js';
 
 const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
@@ -113,17 +114,17 @@ function initializeEvents() {
 
   dom['answer-length'].addEventListener('change', () => {
     state.settings.answerLength = dom['answer-length'].value;
-    localStorage.setItem('chrome-ia-settings', JSON.stringify(state.settings));
+    saveSettings(state.settings);
     updateSettingsUI();
   });
   dom.temperature.addEventListener('input', () => {
     state.settings.temperature = Number(dom.temperature.value);
-    localStorage.setItem('chrome-ia-settings', JSON.stringify(state.settings));
+    saveSettings(state.settings);
     updateSettingsUI();
   });
   dom.topk.addEventListener('input', () => {
     state.settings.topK = Number(dom.topk.value);
-    localStorage.setItem('chrome-ia-settings', JSON.stringify(state.settings));
+    saveSettings(state.settings);
     updateSettingsUI();
   });
   dom.prompt.addEventListener('input', updateSendButton);
@@ -201,11 +202,7 @@ async function main() {
   const progress = byId('model-status');
   if (progress) progress.textContent = 'Carregando histórico…';
   initializeEvents();
-  try {
-    state.settings = normalizeSettings(JSON.parse(localStorage.getItem('chrome-ia-settings') || 'null'));
-  } catch {
-    state.settings = normalizeSettings(null);
-  }
+  state.settings = loadSettings();
 
   try {
     [state.projects, state.conversations] = await Promise.all([
