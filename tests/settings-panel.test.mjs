@@ -84,3 +84,13 @@ test('aviso aparece somente após alteração durante geração',()=>{
   ui.controller.notifySettingsChanged();
   assert.equal(ui.changeHint.hidden,true);
 });
+
+test('aviso diferencia preferência persistida de falha de armazenamento',()=>{
+  const ui=setup();
+  ui.setGenerating(true);
+  ui.toggle.dispatch('click');
+  ui.controller.notifySettingsChanged({persisted:false});
+  assert.match(ui.changeHint.textContent,/não pôde ser salva/);
+  ui.controller.notifySettingsChanged({persisted:true});
+  assert.match(ui.changeHint.textContent,/Configurações salvas/);
+});
