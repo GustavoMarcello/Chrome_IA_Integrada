@@ -1,0 +1,37 @@
+name: Validate Chrome IA Integrada
+on:
+  push:
+    branches:
+      - feat/chat-local-projetos-interface
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+      - name: Check local server HTTP
+        shell: bash
+        run: |
+          NO_BROWSER=1 npm start > /tmp/chrome-ia-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" || true' EXIT
+          for i in $(seq 1 20); do
+            if curl --fail --silent http://localhost:8080/ >/tmp/chrome-ia-index.html; then break; fi
+            sleep 1
+          done
+          grep -q 'Chrome IA Integrada' /tmp/chrome-ia-index.html
+          curl -I --fail --silent http://localhost:8080/index.js

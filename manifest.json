@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Chrome IA Integrada — Chat local",
+  "version": "1.0.0",
+  "description": "Chat local com histórico de conversas e projetos, usando a IA integrada do Chrome.",
+  "action": {
+    "default_title": "Abrir Chrome IA Integrada"
+  },
+  "background": {
+    "service_worker": "extension/background.js"
+  },
+  "options_page": "index.html"
+}

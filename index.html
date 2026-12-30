@@ -1,51 +1,125 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chrome IA Integrada - Prompt API</title>
-    <link rel="stylesheet" href="./style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171717">
+  <title>Chrome IA Integrada — Chat local</title>
+  <link rel="stylesheet" href="./style.css?v=chat-ui-20261229-8">
 </head>
 <body>
-    <main class="container">
-        <h1>🤖 Chrome IA Integrada</h1>
-        <p id="api-status" class="api-status" role="status" aria-live="polite">Verificando APIs...</p>
+  <div id="app" class="app-shell">
+    <aside id="sidebar" class="sidebar" aria-label="Navegação">
+      <div class="sidebar-brand">
+        <svg class="gemini-mark" viewBox="0 0 48 48" role="img" aria-label="Logo Chrome IA">
+              <defs><linearGradient id="gemini-gradient" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#4b89fb"/><stop offset="42%" stop-color="#a0b9ff"/>
+                <stop offset="72%" stop-color="#c28af0"/><stop offset="100%" stop-color="#fa8e81"/>
+              </linearGradient></defs>
+              <path fill="url(#gemini-gradient)" d="M24 2C26.6 14.2 33.8 21.4 46 24 33.8 26.6 26.6 33.8 24 46 21.4 33.8 14.2 26.6 2 24 14.2 21.4 21.4 14.2 24 2Z"/>
+            </svg>
+        <span class="sidebar-brand-name"><strong>Chrome IA</strong><small>Integrada</small></span>
+      </div>
+      <header class="sidebar-header">
+        <button id="new-chat" class="new-chat-button" type="button"><span aria-hidden="true">✚</span> Nova conversa</button>
+        <button id="close-sidebar" class="icon-button mobile-only" type="button" title="Fechar menu" aria-label="Fechar menu">✕</button>
+      </header>
+      <nav class="side-content" aria-label="Projetos e conversas">
+        <div class="side-heading">
+          <h2>Projetos</h2>
+          <button id="new-project" class="icon-button" type="button" aria-label="Criar projeto" title="Criar projeto">＋</button>
+        </div>
+        <div id="project-list" class="nav-list"></div>
+        <div class="side-heading conversation-heading"><h2>Conversas</h2><span id="conversation-count" class="count"></span></div>
+        <div id="conversation-list" class="nav-list"></div>
+      </nav>
+      <footer class="sidebar-footer">
+        <button id="export-backup" class="subtle-button" type="button">↓ Exportar backup local</button>
+        <span>Histórico neste navegador • IndexedDB</span>
+      </footer>
+    </aside>
 
-        <form id="question-form">
-            <div class="parameters">
-                <div class="param-group">
-                    <label for="input-language">Idioma da pergunta</label>
-                    <select id="input-language" name="input-language">
-                        <option value="pt" selected>Português (traduzir para inglês)</option>
-                        <option value="en">Inglês (sem tradução de entrada)</option>
-                    </select>
-                    <p class="param-description">O modelo aceita inglês; o projeto traduz perguntas em português e retorna respostas em português. Os antigos sliders topK/temperature não são compatíveis com páginas web.</p>
-                </div>
-            </div>
+    <main class="main-pane">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="open-sidebar" class="icon-button mobile-only" type="button" aria-label="Abrir menu">☰</button>
+          <span class="brand">Chrome IA <span class="brand-light">Integrada</span></span>
+          <span id="current-project-label" class="project-chip" hidden></span>
+        </div>
+        <div class="topbar-actions">
+          <span id="model-status" class="model-status" role="status">Iniciando…</span>
+          <button id="settings-toggle" class="subtle-button settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel">⚙ Parâmetros</button>
+        </div>
+      </header>
 
-            <div class="file-input-group">
-                <label for="file-input">📎 Anexar imagem ou áudio (áudio em inglês)</label>
-                <div class="file-input-wrapper">
-                    <input type="file" id="file-input" accept="image/*,audio/*" hidden>
-                    <button type="button" class="file-upload-btn" id="file-upload-btn">
-                        <span class="upload-icon">📁</span>
-                        <span class="upload-text">Escolher arquivo</span>
-                    </button>
-                    <span class="file-selected-name" id="file-selected-name"></span>
-                </div>
-                <div class="file-preview" id="file-preview"></div>
-            </div>
+      <section id="settings-panel" class="settings-panel" hidden aria-label="Parâmetros da IA">
+        <div class="settings-title"><strong>Configurações do modelo</strong><span id="parameter-mode" class="small-muted"></span></div>
+        <div class="response-style">
+          <label for="answer-length">Tamanho das respostas</label>
+          <select id="answer-length" aria-describedby="answer-length-description">
+            <option value="short" selected>Curta e simples (padrão)</option>
+            <option value="balanced">Equilibrada</option>
+            <option value="detailed">Detalhada</option>
+          </select>
+          <small id="answer-length-description">A IA responde diretamente ao ponto. Explicações longas somente quando você pedir ou selecionar Detalhada.</small>
+        </div>
+        <div class="setting-grid">
+          <label class="setting">
+            <span>Temperature <output id="temperature-value" for="temperature">0.7</output></span>
+            <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7">
+            <small>Menor: respostas mais previsíveis. Maior: mais variedade e criatividade. Na web, usa níveis aproximados de amostragem.</small>
+          </label>
+          <label class="setting">
+            <span>Top K <output id="topk-value" for="topk">8</output></span>
+            <input type="range" id="topk" min="1" max="40" step="1" value="8">
+            <small>Limita as opções de tokens consideradas. Controle numérico disponível somente na extensão do Chrome.</small>
+          </label>
+        </div>
+        <p id="parameter-notice" class="settings-note">As alterações são aplicadas à próxima resposta, criando uma nova sessão do modelo.</p>
+      </section>
 
-            <label for="question">Converse com a IA</label>
-            <textarea name="question" id="question" placeholder="Digite uma pergunta ou anexe uma imagem/áudio..."></textarea>
-            <button type="submit" id="ask-button" disabled>Enviar</button>
+      <section class="chat-stage" id="chat-stage" aria-label="Área de conversa">
+        <div id="welcome-view" class="welcome-view">
+          <div class="welcome-mark" aria-hidden="true">✦</div>
+          <h1>Olá!<span> Como posso ajudar?</span></h1>
+          <p>Sua inteligência artificial local. Converse, cole imagens e organize suas ideias em projetos.</p>
+        </div>
+        <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
+      </section>
+
+      <div class="composer-area">
+        <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+        <form id="chat-form" class="composer">
+          <div id="image-tray" class="image-tray" aria-label="Imagens anexadas" hidden></div>
+          <textarea id="prompt" rows="2" placeholder="Peça algo à sua IA…" aria-label="Mensagem"></textarea>
+          <div class="composer-bottom">
+            <span class="composer-hint">Enter envia • Shift + Enter quebra linha • Ctrl + V cola imagem</span>
+            <button id="send-button" class="send-button" type="submit" aria-label="Enviar mensagem" disabled>↑</button>
+            <button id="stop-button" class="stop-button" type="button" hidden>■ Parar</button>
+          </div>
         </form>
-
-        <div id="output" role="status" aria-live="polite"></div>
-        <footer class="copyright">
-            Erick Wendel - Engenharia de Software com IA Aplicada - UNIPDS - <span id="year"></span>
-        </footer>
+        <p class="footer-hint">A IA pode errar. Conversas ficam somente neste navegador; o modelo pode precisar de download.</p>
+      </div>
     </main>
-    <script type="module" src="./index.js"></script>
+  </div>
+
+  <dialog id="confirm-dialog" class="modal">
+    <form method="dialog">
+      <h2 id="confirm-title">Confirmar exclusão</h2>
+      <p id="confirm-description"></p>
+      <div class="dialog-actions"><button value="cancel" class="secondary-button">Cancelar</button><button id="confirm-accept" value="confirm" class="danger-button">Excluir</button></div>
+    </form>
+  </dialog>
+  <dialog id="project-dialog" class="modal">
+    <form method="dialog" id="project-form">
+      <h2>Novo projeto</h2>
+      <p>Organize conversas relacionadas em um só lugar.</p>
+      <label for="project-name">Nome do projeto</label>
+      <input id="project-name" type="text" maxlength="60" placeholder="Ex.: Estudos de IA" required>
+      <div class="dialog-actions"><button value="cancel" formnovalidate class="secondary-button">Cancelar</button><button id="project-submit" type="submit" class="primary-button">Criar projeto</button></div>
+    </form>
+  </dialog>
+  <script defer src="./scripts/boot-check.js?v=chat-ui-20261229-8"></script>
+  <script type="module" src="./index.js?v=chat-ui-20261229-8"></script>
 </body>
 </html>

@@ -35,6 +35,7 @@ export class FormController {
             : 'Describe this image in detail.');
 
         this.isGenerating = true;
+        const signal = this.aiService.beginRequest();
         this.view.setButtonToStopMode();
 
         try {
@@ -45,17 +46,17 @@ export class FormController {
                 );
             }
 
-            if (this.aiService.isAborted()) return;
+            if (signal.aborted) return;
 
             let response = '';
             for await (const chunk of this.aiService.generate(
-                englishQuestion, file, (message) => this.view.setOutput(message)
+                englishQuestion, file, (message) => this.view.setOutput(message), signal
             )) {
                 response += chunk;
                 this.view.setOutput(response);
             }
 
-            if (this.aiService.isAborted()) return;
+            if (signal.aborted) return;
             if (!response.trim()) {
                 throw new Error('O modelo não retornou conteúdo.');
             }
@@ -64,11 +65,11 @@ export class FormController {
             const portugueseResponse = await this.translationService.translate(
                 response, 'en', 'pt', (message) => this.view.setOutput(message)
             );
-            if (!this.aiService.isAborted()) {
+            if (!signal.aborted) {
                 this.view.setOutput(portugueseResponse);
             }
         } catch (error) {
-            if (error.name === 'AbortError' || this.aiService.isAborted()) {
+            if (error.name === 'AbortError' || signal.aborted) {
                 this.view.setOutput('Geração interrompida.');
             } else {
                 console.error('Falha ao processar pergunta:', error);
