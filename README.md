@@ -217,3 +217,12 @@ Esses testes verificam a lógica do JavaScript, mas **não substituem testes no 
 **Feito para aprender, experimentar e conversar com IA direto no navegador.** 🚀
 
 *Este é um projeto independente e educacional. A IA local pode cometer erros; não trate respostas como fatos garantidos.*
+
+
+## 🏗️ Arquitetura para novos modelos
+
+A aplicação agora tem adaptadores de modelo em `providers/`: contrato `AIProvider`, implementação `ChromePromptProvider` e registro `providerRegistry`. Para conectar outro modelo, consulte [providers/README.md](providers/README.md). O histórico e a interface são independentes do provedor.
+
+## 🛡️ Segurança no primeiro refactor
+
+O servidor local aceita exclusivamente recursos estáticos da aplicação e conexões com Host local, com CSP e proteções de MIME/clickjacking. Não publica arquivos internos, testes ou credenciais. A pasta `node_modules` foi removida do versionamento e não há dependências npm de terceiros necessárias para a versão web: o servidor usa módulos nativos do Node.js. Arquivos privados permanecem locais. Você ainda deve proteger seu perfil Chrome e backups porque o histórico é local e não criptografado pelo app.

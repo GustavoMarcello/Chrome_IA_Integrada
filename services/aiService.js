@@ -22,15 +22,7 @@ export function buildSystemInstruction({ language, answerLength = 'short', trans
   ].join(' ');
 }
 
-export const SAMPLING_MODES = [
-  'most-predictable', 'predictable', 'slightly-predictable',
-  'balanced', 'slightly-creative', 'creative', 'most-creative'
-];
-
-export function approximateSampling(temperature) {
-  const value = Math.max(0, Math.min(2, Number(temperature) || 0));
-  return SAMPLING_MODES[Math.round(value / 2 * (SAMPLING_MODES.length - 1))];
-}
+export { SAMPLING_MODES, approximateSampling } from '../providers/ChromePromptProvider.js';
 
 /** Apenas turnos completos devem integrar initialPrompts e a sessão em cache. */
 export function selectCompletedTurns(messages) {
@@ -92,15 +84,15 @@ export class AIService {
     };
     if (!this.provider.isAvailable()) return {
       ready: false, availability: 'unavailable',
-      text: 'Prompt API não encontrada. Ative chrome://flags/#prompt-api e reinicie o Chrome.'
+      text: 'Modelo indisponível. Confira a configuração do provedor selecionado.'
     };
     if (this.session) {
       return { ready: true, availability: 'available', text: 'Modelo local pronto' };
     }
     try {
       const availability = await this.provider.availability({
-        expectedInputs: [{ type: 'text', languages: ['en'] }],
-        expectedOutputs: [{ type: 'text', languages: ['en'] }]
+        expectedInputs: [{ type: 'text', languages: [this.provider.defaultLanguage] }],
+        expectedOutputs: [{ type: 'text', languages: [this.provider.defaultLanguage] }]
       });
       this.needsDownload = availability === 'downloadable' || availability === 'downloading';
       return {
@@ -125,8 +117,8 @@ export class AIService {
     if (!this.preparationPromise) {
       onStatus('Primeiro uso: preparando o download do modelo local. Nos próximos usos, normalmente não será necessário.');
       this.preparationPromise = this.provider.createSession({
-        expectedInputs: [{ type: 'text', languages: ['en'] }],
-        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+        expectedInputs: [{ type: 'text', languages: [this.provider.defaultLanguage] }],
+        expectedOutputs: [{ type: 'text', languages: [this.provider.defaultLanguage] }],
         monitor(monitor) {
           monitor.addEventListener('downloadprogress', (event) => {
             const percent = Math.round(event.loaded * 100);
@@ -154,14 +146,7 @@ export class AIService {
   }
 
   getSamplingOptions(settings) {
-    if (this.extensionParams) {
-      const params = this.extensionParams;
-      return {
-        temperature: Math.max(0, Math.min(params.maxTemperature, settings.temperature)),
-        topK: Math.max(1, Math.min(params.maxTopK, settings.topK))
-      };
-    }
-    return { samplingMode: approximateSampling(settings.temperature) };
+    return this.provider.samplingOptions(settings, this.extensionParams);
   }
 
   canReuseSession({ conversationId, configKey, priorMessages }) {
@@ -242,7 +227,7 @@ export class AIService {
       const detectedLanguage = await this.languages.detect(original, {
         previousLanguage: lastKnownLanguage || conversationLanguage
       });
-      let targetLanguage = this.provider.supportsLanguage(detectedLanguage) ? detectedLanguage : 'en';
+      let targetLanguage = this.provider.supportsLanguage(detectedLanguage) ? detectedLanguage : this.provider.defaultLanguage;
 
       if (targetLanguage !== 'en' &&
           !(this.sessionRecord?.conversationId === conversationId &&
@@ -250,15 +235,15 @@ export class AIService {
         try {
           const directOptions = {
             expectedInputs: [
-              { type: 'text', languages: ['en', targetLanguage] },
+              { type: 'text', languages: [this.provider.defaultLanguage, targetLanguage] },
               ...(userMessage.images?.length || priorMessages.some((m) => m.images?.length)
                 ? [{ type: 'image' }] : [])
             ],
             expectedOutputs: [{ type: 'text', languages: [targetLanguage] }]
           };
-          if (await this.provider.availability(directOptions) === 'unavailable') targetLanguage = 'en';
+          if (await this.provider.availability(directOptions) === 'unavailable') targetLanguage = this.provider.defaultLanguage;
         } catch {
-          targetLanguage = 'en';
+          targetLanguage = this.provider.defaultLanguage;
         }
       }
 
@@ -281,7 +266,7 @@ export class AIService {
         throw new Error('O modelo selecionado não aceita imagens.');
       }
       const expectedInputs = [
-        { type: 'text', languages: targetLanguage === 'en' ? ['en'] : ['en', targetLanguage] }
+        { type: 'text', languages: targetLanguage === this.provider.defaultLanguage ? [this.provider.defaultLanguage] : [this.provider.defaultLanguage, targetLanguage] }
       ];
       if (hasImages) expectedInputs.push({ type: 'image' });
       const baseOptions = {

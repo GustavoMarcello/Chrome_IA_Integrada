@@ -1,5 +1,15 @@
 import { AIProvider } from './AIProvider.js';
 
+export const SAMPLING_MODES = Object.freeze([
+  'most-predictable','predictable','slightly-predictable',
+  'balanced','slightly-creative','creative','most-creative'
+]);
+
+export function approximateSampling(temperature) {
+  const value = Math.max(0, Math.min(2, Number(temperature) || 0));
+  return SAMPLING_MODES[Math.round(value / 2 * (SAMPLING_MODES.length - 1))];
+}
+
 // Todo acesso direto a LanguageModel fica isolado neste adaptador.
 export class ChromePromptProvider extends AIProvider {
   constructor() {
@@ -24,6 +34,13 @@ export class ChromePromptProvider extends AIProvider {
     return session.promptStreaming(messages,options);
   }
   destroySession(session) { session?.destroy?.(); }
+  samplingOptions(settings, parameters) {
+    if (parameters) return {
+      temperature: Math.max(0,Math.min(parameters.maxTemperature,settings.temperature)),
+      topK: Math.max(1,Math.min(parameters.maxTopK,settings.topK))
+    };
+    return { samplingMode: approximateSampling(settings.temperature) };
+  }
   async numericParameters() {
     if (!globalThis.chrome?.runtime?.id || typeof this.api?.params !== 'function') return null;
     try { return await this.api.params(); } catch { return null; }

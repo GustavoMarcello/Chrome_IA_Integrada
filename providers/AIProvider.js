@@ -3,6 +3,7 @@ export class AIProvider {
     if (!id || !label) throw new TypeError('Provedor precisa de id e label.');
     Object.assign(this, { id, label, images });
     this.languages = new Set(languages);
+    this.defaultLanguage = languages[0] || 'en';
   }
   supportsLanguage(language) { return this.languages.has(language); }
   supportsImages() { return this.images; }
@@ -12,4 +13,5 @@ export class AIProvider {
   stream() { throw new Error('stream() não implementado.'); }
   destroySession(session) { session?.destroy?.(); }
   async numericParameters() { return null; }
+  samplingOptions() { return {}; }
 }
