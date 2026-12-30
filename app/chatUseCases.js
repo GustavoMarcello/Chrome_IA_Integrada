@@ -29,6 +29,9 @@ async function submitChat() {
   const text = dom.prompt.value.trim();
   const images = state.pendingImages.map((image) => ({ ...image }));
   if (!text && !images.length) return;
+  // Configurações são imutáveis durante este turno, inclusive enquanto a
+  // primeira escrita no IndexedDB estiver pendente.
+  const settings = { ...state.settings };
   // Esta chamada ocorre diretamente a partir do gesto de envio, antes de awaits.
   const modelPreparation = ai.prepareModel((message) => updateStatus(message));
   languages.preparePortuguesePair(text, (message) => updateStatus(message));
@@ -74,7 +77,6 @@ async function submitChat() {
   state.activeConversationId = chat.id;
   state.activeMessageId = assistantMessage.id;
   const signal = state.abortController.signal;
-  const settings = { ...state.settings };
   renderAll();
 
   try {
