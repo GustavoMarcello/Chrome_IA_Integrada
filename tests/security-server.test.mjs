@@ -43,32 +43,68 @@ async function send(port, path, host = 'localhost:' + port) {
   });
 }
 
-test('HTTP não expõe dependências, configurações ou symlinks', async () => {
+test('HTTP não expõe dependências ou configurações', async () => {
   const root = await mkdtemp(join(tmpdir(), 'chrome-ia-server-'));
-  await mkdir(join(root,'services'));
-  await writeFile(join(root,'index.html'),'<main>OK</main>');
-  await writeFile(join(root,'services','public.js'),'export const ok=true');
-  await writeFile(join(root,'package.json'), '{"secret":true}');
-  const outside = await mkdtemp(join(tmpdir(),'chrome-ia-outside-'));
-  await writeFile(join(outside,'private.js'),'PRIVATE');
-  await symlink(join(outside,'private.js'),join(root,'services','leak.js'));
+  const port = 43721;
+  const server = createStaticServer({ root, port });
 
-  const port = 43721; // A porta é somente interna ao teste local.
-  const server = createStaticServer({root,port});
   try {
-    await new Promise((resolve,reject)=>server.listen(port,'127.0.0.1',resolve).once('error',reject));
-    const ok=await send(port,'/');
-    assert.equal(ok.status,200);
-    assert.match(ok.body,/OK/);
-    assert.match(ok.headers['content-security-policy'],/default-src 'none'/);
-    assert.equal(ok.headers['x-content-type-options'],'nosniff');
-    assert.equal((await send(port,'/package.json')).status,404);
-    assert.equal((await send(port,'/services/leak.js')).status,403);
-    assert.equal((await send(port,'/index.html','attacker.example:43721')).status,403);
-    assert.equal((await send(port,'/services/public.js')).status,200);
+    await mkdir(join(root, 'services'));
+    await writeFile(join(root, 'index.html'), '<main>OK</main>');
+    await writeFile(join(root, 'services', 'public.js'), 'export const ok=true');
+    await writeFile(join(root, 'package.json'), '{"secret":true}');
+
+    await new Promise((resolve, reject) =>
+      server.listen(port, '127.0.0.1', resolve).once('error', reject)
+    );
+
+    const ok = await send(port, '/');
+    assert.equal(ok.status, 200);
+    assert.match(ok.body, /OK/);
+    assert.match(ok.headers['content-security-policy'], /default-src 'none'/);
+    assert.equal(ok.headers['x-content-type-options'], 'nosniff');
+    assert.equal((await send(port, '/package.json')).status, 404);
+    assert.equal((await send(port, '/index.html', 'attacker.example:43721')).status, 403);
+    assert.equal((await send(port, '/services/public.js')).status, 200);
   } finally {
-    await new Promise(resolve=>server.close(resolve));
-    await rm(root,{recursive:true,force:true});
-    await rm(outside,{recursive:true,force:true});
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('HTTP bloqueia symlinks para arquivos fora da raiz', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'chrome-ia-server-'));
+  const outside = await mkdtemp(join(tmpdir(), 'chrome-ia-outside-'));
+  const port = 43722;
+  const server = createStaticServer({ root, port });
+
+  try {
+    await mkdir(join(root, 'services'));
+    await writeFile(join(outside, 'private.js'), 'PRIVATE');
+
+    try {
+      await symlink(
+        join(outside, 'private.js'),
+        join(root, 'services', 'leak.js'),
+        'file'
+      );
+    } catch (error) {
+      // Windows sem Developer Mode ou permissão de symlink costuma lançar EPERM.
+      // Só este cenário é ignorado; os demais testes HTTP continuam obrigatórios.
+      if (['EPERM', 'EACCES', 'ENOTSUP', 'ENOSYS'].includes(error.code)) {
+        t.skip('O sistema não permite criar symlinks sem privilégios especiais.');
+        return;
+      }
+      throw error;
+    }
+
+    await new Promise((resolve, reject) =>
+      server.listen(port, '127.0.0.1', resolve).once('error', reject)
+    );
+    assert.equal((await send(port, '/services/leak.js')).status, 403);
+  } finally {
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    await rm(root, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
   }
 });
