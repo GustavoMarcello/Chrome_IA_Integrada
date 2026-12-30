@@ -115,16 +115,20 @@ async function submitChat() {
   } finally {
     assistantMessage.streaming = false;
     delete assistantMessage.progress;
+    // Transição atômica de geração -> gravação final: nenhuma janela permite
+    // novo envio até a resposta concluída estar persistida.
+    state.submitting = true;
     state.generating = false;
     state.activeConversationId = null;
     state.activeMessageId = null;
     state.abortController = null;
-    // IMPORTANTE: persistir apenas após concluir o turno. Evita salvar
-    // "streaming: true" e "Traduzindo..." no IndexedDB.
+    // Não armazenar indicadores transitórios no IndexedDB.
     try {
       await saveChat(chat);
     } catch (saveError) {
       notify('Resposta exibida, mas não foi possível salvar: ' + saveError.message, 0);
+    } finally {
+      state.submitting = false;
     }
     // Não destruímos a sessão após uma resposta bem-sucedida:
     // ela já contém o contexto e será reutilizada na próxima pergunta.

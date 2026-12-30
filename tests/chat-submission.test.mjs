@@ -9,7 +9,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function setup({ existingChat = null } = {}) {
+function setup({ existingChat = null, finalSaveGate = null } = {}) {
   const firstSave = deferred();
   const state = createAppState();
   state.modelReady = true;
@@ -31,6 +31,7 @@ function setup({ existingChat = null } = {}) {
     async saveConversation() {
       saves++;
       if (saves === 1) await firstSave.promise;
+      if (saves === 2 && finalSaveGate) await finalSaveGate.promise;
     }
   };
   const ai = {
@@ -127,4 +128,21 @@ test('erro ao salvar em conversa existente preserva histórico e título', async
   assert.equal(chat.updatedAt, 'old');
   assert.deepEqual(chat.messages.map(x => x.id), ['u0','a0']);
   assert.equal(ctx.state.submitting, false);
+});
+
+test('não aceita novo envio enquanto a resposta concluída ainda está sendo salva', async () => {
+  const finalSaveGate = deferred();
+  const ctx = setup({ finalSaveGate });
+  const running = ctx.service.submitChat();
+  ctx.firstSave.resolve();
+  for (let i = 0; i < 30 && ctx.saves < 2; i++) await Promise.resolve();
+  assert.equal(ctx.saves, 2, 'a geração deve chegar à persistência final');
+  assert.equal(ctx.state.generating, false);
+  assert.equal(ctx.state.submitting, true, 'o lock continua durante a escrita final');
+  await ctx.service.submitChat();
+  assert.equal(ctx.generations, 1);
+  assert.equal(ctx.saves, 2);
+  finalSaveGate.resolve();
+  await running;
+  assert.equal(isChatBusy(ctx.state), false);
 });
