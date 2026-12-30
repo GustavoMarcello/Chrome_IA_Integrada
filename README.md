@@ -15,6 +15,7 @@ O **Chrome IA Integrada** é um projeto educacional que usa a [Prompt API do Chr
 - 🖼️ Colar imagens com **Ctrl + V** ou arrastá-las para a página, conforme o suporte do Chrome.
 - 🌍 Detectar o idioma e traduzir perguntas e respostas quando necessário.
 - ✨ Acompanhar respostas sendo geradas progressivamente, com indicador de atividade.
+- 💻 Exibir exemplos de programação em **blocos de código com linguagem reconhecida e cores de sintaxe**, preservando indentação e palavras-chave durante a tradução.
 - 🎛️ Ajustar o tamanho das respostas e a criatividade nas configurações disponíveis.
 - 📦 **Exportar** um backup JSON com conversas, projetos e imagens.
 
@@ -235,3 +236,10 @@ O servidor local aceita exclusivamente recursos estáticos da aplicação e cone
 - [Contrato dos provedores](providers/README.md): como desenvolver suporte a outro modelo.
 
 O código atual roda somente com os módulos nativos do Node.js; `npm ci` continua disponível para garantir consistência da instalação, mesmo sem pacotes npm de terceiros.
+
+
+### 💻 Código em respostas da IA
+
+Quando a IA gerar exemplos de programação, a interface identifica a linguagem declarada em Markdown (por exemplo, Python, JavaScript, TypeScript, HTML ou SQL) e exibe um painel com destaque de sintaxe. O modelo é orientado a gerar trechos em blocos de código; existe reconhecimento adicional de padrões claros quando ele não usa Markdown. A tradução para português ocorre apenas na explicação, **não nas linhas do código**, para evitar alterar instruções ou identação.
+
+O reconhecimento automático é heurístico: exemplos ambíguos podem aparecer com o título genérico **Código**. Se o modelo gerar um exemplo incorreto, o painel não corrige a lógica; revise o código antes de executá-lo. Tudo funciona offline, sem bibliotecas de syntax highlighting remotas.
