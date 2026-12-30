@@ -1,5 +1,4 @@
-const DIRECT_LANGUAGES = new Set(['en', 'es', 'ja', 'de', 'fr']);
-const NAMES = { en: 'inglês', pt: 'português', es: 'espanhol', ja: 'japonês', de: 'alemão', fr: 'francês' };
+
 
 
 const PT_MARKERS = new Set([

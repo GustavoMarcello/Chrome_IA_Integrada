@@ -1,4 +1,6 @@
 import { languageHint, detectedLanguage } from './languageHints.js';
+const DIRECT_LANGUAGES = new Set(['en', 'es', 'ja', 'de', 'fr']);
+const NAMES = { en: 'inglês', pt: 'português', es: 'espanhol', ja: 'japonês', de: 'alemão', fr: 'francês' };
 
 export class LanguageService {
   constructor() {
