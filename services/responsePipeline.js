@@ -1,4 +1,5 @@
 import { SentenceBuffer, ProgressiveTranslation, StreamAccumulator, removeDuplicateTranslation } from './translationStreamService.js';
+import { CodeAwareMarkdownStream } from './codeAwareMarkdownStream.js';
 
 /** Executa o pós-processamento de streaming independentemente do provedor. */
 export async function collectModelResponse({
@@ -17,6 +18,7 @@ export async function collectModelResponse({
   onStatus(needsTranslation ? 'Gerando e traduzindo a resposta…' : 'Gerando resposta…');
 
   const sentenceBuffer = new SentenceBuffer();
+  const codeStream = new CodeAwareMarkdownStream();
   const progressive = needsTranslation
     ? new ProgressiveTranslation(
         (piece) => languageService.translate(piece,targetLanguage,detectedLanguage,onStatus,signal),
@@ -36,7 +38,15 @@ export async function collectModelResponse({
     const delta = accumulator.push(chunk);
     if (!delta) continue;
     if (progressive) {
-      for (const sentence of sentenceBuffer.push(delta)) progressive.enqueue(sentence);
+      for (const part of codeStream.push(delta)) {
+        if (part.type === 'code') {
+          const rest = sentenceBuffer.flush();
+          if (rest.trim()) progressive.enqueue(rest);
+          progressive.enqueueRaw(part.text);
+        } else {
+          for (const sentence of sentenceBuffer.push(part.text)) progressive.enqueue(sentence);
+        }
+      }
     } else {
       publish(removeDuplicateTranslation(accumulator.text,{allowTranslation:wantsTranslation,streaming:true}));
     }
@@ -47,6 +57,15 @@ export async function collectModelResponse({
   const finalSource=removeDuplicateTranslation(response,{allowTranslation:wantsTranslation,streaming:false});
   let finalText=finalSource;
   if (progressive) {
+    for (const part of codeStream.flush()) {
+      if (part.type === 'code') {
+        const rest = sentenceBuffer.flush();
+        if (rest.trim()) progressive.enqueue(rest);
+        progressive.enqueueRaw(part.text);
+      } else {
+        for (const sentence of sentenceBuffer.push(part.text)) progressive.enqueue(sentence);
+      }
+    }
     const remainder=sentenceBuffer.flush();
     if (remainder.trim()) progressive.enqueue(remainder);
     onStatus('Concluindo a tradução…');

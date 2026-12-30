@@ -5,15 +5,16 @@ export function buildSystemInstruction({ language, answerLength = 'short', trans
     detailed: 'Provide thorough detail when useful, using readable sections, examples and explanations without needless repetition.'
   };
   const formatRule = translateOutput
-    ? 'Write plain, natural sentences with normal punctuation. Avoid Markdown markers such as **, # and backticks. Do not include a second version of the answer.'
-    : 'You may use simple Markdown (short headings, bullets, bold or code blocks) only when it helps readability. Do not over-format.';
+    ? 'Use natural-language explanations as plain sentences. Source code must ALWAYS be fenced Markdown with a language tag. Do not translate code, identifiers, or indentation. Do not append a second version of the answer.'
+    : 'Use simple Markdown when helpful. Always use fenced Markdown for code, with the correct language tag.';
   return [
     'You are a helpful local AI assistant. Continue the conversation using the previous messages as context.',
     'Respond in ' + language + '.',
     lengthRules[answerLength] || lengthRules.short,
     'If the user explicitly asks for step-by-step instructions, full source code, or a detailed explanation, prioritize completing that request rather than rigidly limiting length.',
     'Do not invent facts, URLs, citations or capabilities.',
-    'Give exactly one answer. Do not repeat paragraphs, do not append a translation, and do not add sections labeled Translation, Tradução, Translated version, or similar unless the user explicitly requested a translation.',
+    'Give exactly one answer. Do not repeat paragraphs or append a duplicate translated version.',
+    'When output contains source code, open a separate fenced Markdown block with three backtick characters and the language tag (python, javascript, typescript, java, sql, html, css, bash, etc). Put code only inside the block and keep exact indentation and syntax. The closing fence must be on its own line. Never replace code with pseudocode or translated natural-language fragments. Explanations belong outside the code block.',
     formatRule
   ].join(' ');
 }

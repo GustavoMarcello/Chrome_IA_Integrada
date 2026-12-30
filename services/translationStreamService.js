@@ -78,6 +78,19 @@ export class ProgressiveTranslation {
     });
   }
 
+  /**
+   * Código cru: não passar pela Translator API nem remover indentação.
+   * Usa a mesma fila para manter a ordem entre prosa traduzida e código.
+   */
+  enqueueRaw(source) {
+    if (!source) return;
+    this.queue = this.queue.then(() => {
+      if (this.error || this.signal?.aborted) return;
+      this.text += source;
+      this.onProgress(this.text);
+    });
+  }
+
   async finish() {
     await this.queue;
     if (this.signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
