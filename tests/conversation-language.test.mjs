@@ -97,7 +97,7 @@ function request(tokens) {
     conversationLanguage:'pt',
     userMessage:{role:'user',text:'Hello',images:[]},
     priorMessages:[],
-    settings:{temperature:0.7,topK:8,answerLength:'short'},
+    settings:{temperature:0.7,answerLength:'short'},
     signal:new AbortController().signal,
     onToken: (text) => tokens.push(text),
     onStatus:()=>{},

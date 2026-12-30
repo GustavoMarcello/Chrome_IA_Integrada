@@ -9,9 +9,9 @@ test('novo estado é independente por instância',()=>{
 });
 test('preferências inválidas são normalizadas',()=>{
   assert.deepEqual(normalizeSettings({temperature:Infinity,topK:'invalid',answerLength:'hack'}),
-    {temperature:.7,topK:8,answerLength:'short'});
+    {temperature:.7,answerLength:'short'});
   assert.deepEqual(normalizeSettings({temperature:5,topK:200,answerLength:'detailed'}),
-    {temperature:2,topK:40,answerLength:'detailed'});
+    {temperature:2,answerLength:'detailed'});
 });
 
 test('estado busy deriva de gravação e geração, sem incrementar contadores',()=>{

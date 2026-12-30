@@ -149,7 +149,7 @@ O servidor funciona em `localhost`; não depende de um servidor remoto para gera
 - **Conversas:** clique em uma conversa na barra lateral para consultar e continuar o histórico.
 - **Projetos:** clique em **+** na seção Projetos para criar um. As conversas ficam organizadas dentro dele.
 - **Imagens:** copie uma imagem e pressione **Ctrl + V** dentro da página ou arraste uma imagem para o chat.
-- **Parâmetros:** ajuste o tamanho da resposta e a criatividade. Na versão web, **Top K numérico não está disponível**; veja a [versão extensão](extension/README.md) para conhecer os controles extras.
+- **Parâmetros:** ajuste o tamanho da resposta e a criatividade. O Top K não aparece nas preferências; a versão extensão usa automaticamente o valor padrão informado pelo modelo.
 - **Excluir:** use o **✕** ao lado da conversa ou do projeto e confirme a exclusão.
 - **Backup:** clique em **Exportar backup local** para salvar um arquivo JSON com seu histórico e suas imagens.
 

@@ -103,7 +103,6 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   border-radius: 9px; background: #1d202b; color: #efeff7;
 }
 .response-style small, .setting small, .settings-note { font-size: 12px; line-height: 1.55; color: #adb0c0; }
-.setting-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .setting { display: flex; flex-direction: column; gap: 10px; }
 .setting > span { display: flex; justify-content: space-between; }
 .setting output { color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -270,7 +269,6 @@ button:disabled { opacity: .48; cursor: not-allowed; }
   .model-status { max-width: 105px; }
   .settings-toggle { font-size: 0; }
   .settings-toggle::first-letter { font-size: 17px; }
-  .setting-grid { grid-template-columns: 1fr; }
   .messages { padding: 24px 16px; }
   .welcome-view { padding: 16px 18px 24px; }
   .welcome-view h1 { font-size: 29px; }

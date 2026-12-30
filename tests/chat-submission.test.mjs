@@ -13,7 +13,7 @@ function setup({ existingChat = null, finalSaveGate = null } = {}) {
   const firstSave = deferred();
   const state = createAppState();
   state.modelReady = true;
-  state.settings = { temperature: 0.7, topK: 8, answerLength: 'short' };
+  state.settings = { temperature: 0.7, answerLength: 'short' };
   state.pendingImages = [];
   state.conversations = existingChat ? [existingChat] : [];
   state.currentConversationId = existingChat?.id ?? null;

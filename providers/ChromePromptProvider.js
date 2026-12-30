@@ -35,14 +35,26 @@ export class ChromePromptProvider extends AIProvider {
   }
   destroySession(session) { session?.destroy?.(); }
   samplingOptions(settings, parameters) {
-    if (parameters) return {
-      temperature: Math.max(0,Math.min(parameters.maxTemperature,settings.temperature)),
-      topK: Math.max(1,Math.min(parameters.maxTopK,settings.topK))
-    };
+    if (parameters) {
+      // A Prompt API exige temperature e topK juntos na extensão.
+      // Usamos o defaultTopK real do modelo, sem expor um valor fixo na interface.
+      return {
+        temperature: Math.max(0, Math.min(parameters.maxTemperature, settings.temperature)),
+        topK: parameters.defaultTopK
+      };
+    }
     return { samplingMode: approximateSampling(settings.temperature) };
   }
   async numericParameters() {
     if (!globalThis.chrome?.runtime?.id || typeof this.api?.params !== 'function') return null;
-    try { return await this.api.params(); } catch { return null; }
+    try {
+      const params = await this.api.params();
+      if (!Number.isFinite(params?.defaultTopK) ||
+          params.defaultTopK < 1 || !Number.isFinite(params?.maxTemperature) ||
+          params.maxTemperature < 0) return null;
+      return params;
+    } catch {
+      return null;
+    }
   }
 }

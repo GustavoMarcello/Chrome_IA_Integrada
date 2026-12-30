@@ -13,7 +13,7 @@ const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
   'close-sidebar', 'open-sidebar', 'export-backup', 'current-project-label', 'model-status',
   'settings-toggle', 'settings-panel', 'parameter-mode', 'answer-length', 'temperature', 'temperature-value',
-  'topk', 'topk-value', 'parameter-notice', 'settings-change-hint', 'chat-stage', 'welcome-view', 'messages',
+  'parameter-notice', 'settings-change-hint', 'chat-stage', 'welcome-view', 'messages',
   'notice', 'chat-form', 'image-tray', 'prompt', 'send-button', 'stop-button',
   'confirm-dialog', 'confirm-title', 'confirm-description', 'project-dialog', 'project-form',
   'project-name'
@@ -93,15 +93,12 @@ async function exportBackup() {
 function updateSettingsUI() {
   dom['answer-length'].value = state.settings.answerLength || 'short';
   dom.temperature.value = state.settings.temperature;
-  dom.topk.value = state.settings.topK;
   dom['temperature-value'].value = state.settings.temperature;
-  dom['topk-value'].value = state.settings.topK;
   const numeric = Boolean(state.capabilities?.numeric);
-  dom.topk.disabled = !numeric;
-  dom['parameter-mode'].textContent = numeric ? 'Extensão • parâmetros numéricos' : 'Web • criatividade aproximada';
+  dom['parameter-mode'].textContent = numeric ? 'Extensão • Temperature numérica' : 'Web • criatividade aproximada';
   dom['parameter-notice'].textContent = numeric
-    ? 'Temperature e Top K numéricos serão aplicados à próxima resposta.'
-    : 'A página web usa o nível de criatividade mais próximo de Temperature quando disponível. Top K é somente leitura aqui: para controle numérico, instale a versão extensão. Atualizações valem para a próxima resposta.';
+    ? 'A Temperature será aplicada à próxima resposta. Os demais parâmetros são gerenciados pelo modelo.'
+    : 'A página web usa o nível de criatividade mais próximo de Temperature quando disponível. As alterações valem para a próxima resposta.';
 }
 function initializeEvents() {
   dom['new-chat'].addEventListener('click', createNewChat);
@@ -129,9 +126,6 @@ function initializeEvents() {
   });
   dom.temperature.addEventListener('input', () => {
     changeSetting('temperature', Number(dom.temperature.value));
-  });
-  dom.topk.addEventListener('input', () => {
-    changeSetting('topK', Number(dom.topk.value));
   });
   dom.prompt.addEventListener('input', updateSendButton);
   dom.prompt.addEventListener('keydown', (event) => {

@@ -29,7 +29,7 @@ export class AIService {
   async checkRequirements() {
     if (!globalThis.isSecureContext) return {
       ready: false, availability: 'unavailable',
-      text: 'Use http://localhost:8080 ou HTTPS para acessar a IA local.'
+      text: 'Acesse pelo endereço http://localhost exibido no terminal ou por HTTPS para utilizar a IA local.'
     };
     if (!this.provider.isAvailable()) return {
       ready: false, availability: 'unavailable',
@@ -224,7 +224,7 @@ export class AIService {
       };
       const configKey = JSON.stringify({
         providerId: this.provider.id, targetLanguage, hasImages,
-        temperature: settings.temperature, topK: settings.topK,
+        temperature: settings.temperature,
         answerLength: settings.answerLength || 'short'
       });
       const reuse = !compactHistory &&

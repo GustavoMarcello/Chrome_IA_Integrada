@@ -28,7 +28,7 @@ function request({messages=[],conversationId='conversa-1',assistantMessageId='a1
     conversationId,assistantMessageId,conversationLanguage:'pt',
     priorMessages:messages,
     userMessage:{role:'user',text:'sou homem',images:[]},
-    settings:{temperature:.7,topK:8,answerLength:'short'},
+    settings:{temperature:.7,answerLength:'short'},
     signal:new AbortController().signal,
     onToken() {},onStatus() {}
   };
