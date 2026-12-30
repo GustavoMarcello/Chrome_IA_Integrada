@@ -102,7 +102,30 @@ O projeto tenta **abrir automaticamente o navegador padrão**. Se ele não for o
 
 **Pronto!** 🎉 Você já pode começar a conversar com a IA.
 
-> **Importante:** use exatamente `http://localhost:8080`. Evite abrir `index.html` diretamente ou acessar por `http://192.168.x.x:8080`: a Prompt API precisa de um contexto seguro. Mantenha o terminal com `npm start` aberto enquanto utiliza a versão web. Para parar o servidor, pressione **Ctrl + C**.
+> **Importante:** use o endereço `http://localhost` com a porta exibida no terminal (8080 por padrão). Evite abrir `index.html` diretamente ou acessar por IP da rede: a Prompt API precisa de um contexto seguro. Mantenha `npm start` aberto enquanto utiliza o aplicativo. Para parar, pressione **Ctrl + C**.
+
+### 🔌 Se a porta 8080 estiver ocupada
+
+A porta **8080** é comum em servidores de desenvolvimento, como aplicações Spring Boot, e pode estar em uso por outro projeto. O servidor **não muda de porta automaticamente** para preservar o histórico do navegador.
+
+Primeiro, tente encerrar outra execução do aplicativo com **Ctrl + C**. Se precisar escolher outra porta:
+
+**PowerShell (Windows):**
+
+```powershell
+$env:PORT=8081
+npm start
+```
+
+**Git Bash / Linux / macOS:**
+
+```bash
+PORT=8081 npm start
+```
+
+Depois, abra o endereço mostrado no terminal, por exemplo `http://localhost:8081`.
+
+> **Atenção ao histórico:** o IndexedDB depende da origem, incluindo a porta. As conversas salvas em `http://localhost:8080` **não aparecem automaticamente** em `http://localhost:8081`; elas continuam armazenadas na origem anterior. Para acessar o mesmo histórico, mantenha o mesmo endereço e porta no Chrome.
 
 ### 🤖 Primeiro uso: download do modelo
 
@@ -167,7 +190,7 @@ O servidor funciona em `localhost`; não depende de um servidor remoto para gera
 | O modelo aparece como `unavailable` | Confira hardware, espaço livre e `chrome://on-device-internals`. |
 | O primeiro download não começa | Verifique a internet, os requisitos do Chrome e tente enviar uma pergunta pela página. |
 | Tradução ou imagens não funcionam | O par de idiomas ou a modalidade pode não estar disponível; verifique se os recursos correspondentes foram baixados. |
-| A porta 8080 está ocupada | Encerre a execução anterior com **Ctrl + C** e tente novamente. |
+| A porta 8080 está ocupada | Encerre a execução anterior com **Ctrl + C** ou configure `PORT=8081` (veja a seção sobre portas). Tenha em mente que o histórico é separado por porta. |
 
 Para verificar as APIs diretamente no navegador, abra a aplicação, pressione **F12 → Console** e execute:
 

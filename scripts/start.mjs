@@ -1,9 +1,12 @@
 import { spawn } from 'node:child_process';
 import { createStaticServer } from './staticServer.mjs';
+import { resolvePort, formatListenError } from './serverConfig.mjs';
 
-const port = Number(process.env.PORT || 8080);
-if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
-  console.error('PORT deve ser um número entre 1 e 65535.');
+let port;
+try {
+  port = resolvePort(process.env.PORT);
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
 
@@ -11,7 +14,7 @@ const url = 'http://localhost:' + port;
 const server = createStaticServer({ root: process.cwd(), port });
 
 server.on('error', (error) => {
-  console.error('Não foi possível iniciar: ' + error.message);
+  console.error(formatListenError(error, port));
   process.exitCode = 1;
 });
 
