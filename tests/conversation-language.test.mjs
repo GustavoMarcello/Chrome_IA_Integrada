@@ -179,6 +179,8 @@ test('WebLLM reconhece mudança de idioma sem LanguageDetector instalado', async
     assert.equal(await service.detect('What is the difference between AI and ML?', { previousLanguage: 'pt' }), 'en');
     assert.equal(await service.detect('Tell me a joke', { previousLanguage: 'pt' }), 'en');
     assert.equal(await service.detect('Hi!', { previousLanguage: 'pt' }), 'en');
+    assert.equal(await service.detect('Who is Alan Turing?', { previousLanguage: 'pt' }), 'en');
+    assert.equal(await service.detect('Explain quantum computing', { previousLanguage: 'pt' }), 'en');
     assert.equal(await service.detect('Qual é a capital do Brasil?', { previousLanguage: 'en' }), 'pt');
     assert.equal(await service.detect('Olá!', { previousLanguage: 'en' }), 'pt');
     assert.equal(await service.detect('Hola!', { previousLanguage: 'pt' }), 'es');
