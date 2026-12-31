@@ -125,7 +125,7 @@ export class WebLLMService {
     });
   }
 
-  async generate({ userMessage, priorMessages, settings, signal, onToken, onStatus, modelPreparation }) {
+  async generate({ userMessage, priorMessages, conversationLanguage, settings, signal, onToken, onStatus, modelPreparation }) {
     if (userMessage.images?.length) {
       throw new Error('Este modelo aceita somente texto. Selecione Gemini Nano para enviar imagens.');
     }
@@ -135,7 +135,7 @@ export class WebLLMService {
     )?.language;
     // A detecção inicia enquanto o carregamento previamente solicitado prossegue.
     const detectedLanguage = await this.languages.detect(original, {
-      previousLanguage: previousLanguage || null
+      previousLanguage: previousLanguage || conversationLanguage || null
     });
     if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
     await modelPreparation;
