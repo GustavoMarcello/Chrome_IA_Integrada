@@ -1,5 +1,6 @@
 import { renderMarkdown } from '../services/markdownService.js';
 import { sanitizeModelOutput } from '../services/modelOutput.js';
+import { createThrottledUpdater } from '../services/streamRenderScheduler.js';
 import { isChatBusy } from '../app/state.js';
 
 export function createChatView({dom,state,ai,notify,currentConversation,updateSendButton,closeSidebar,removeConversation,removeProject}) {
@@ -180,36 +181,53 @@ function renderMessages() {
   dom['chat-stage'].scrollTop = dom['chat-stage'].scrollHeight;
 }
 
-function updateStreamingMessage(message) {
-  if (!state.generating || state.activeMessageId !== message.id ||
-      state.activeConversationId !== state.currentConversationId) return;
-  // Atualiza apenas a resposta corrente, sem recriar imagens nem piscar a página.
-  const node = [...dom.messages.children].find((item) => item.dataset.messageId === message.id);
-  if (!node) return renderMessages();
-  const progress = node.querySelector('.generation-label');
-  if (progress) progress.textContent = message.progress || 'Gerando resposta…';
-  if (message.text) {
-    let bubble = node.querySelector('.bubble');
-    if (!bubble) {
-      bubble = document.createElement('div');
-      bubble.className = 'bubble';
-      bubble.classList.add('markdown-content');
-      node.insertBefore(bubble, node.querySelector('.generation-status'));
+const renderedMarkdown = new WeakMap();
 
-    }
-    // O Markdown é reprocessado apenas no balão ativo, sem remontar a conversa.
-    const legacyThought = /^\s*<\/?think(?:\s|>)/i.test(message.text);
-    bubble.replaceChildren(renderMarkdown(legacyThought
-      ? sanitizeModelOutput(message.text, { streaming: true })
-      : message.text));
+function currentStreamNode(message) {
+  if (!state.generating || state.activeMessageId !== message.id ||
+      state.activeConversationId !== state.currentConversationId) return null;
+  return [...dom.messages.children].find((item) => item.dataset.messageId === message.id) || null;
+}
+
+function paintStreamingMessage(message) {
+  const node = currentStreamNode(message);
+  if (!node) return;
+  if (!message.text) return;
+  let bubble = node.querySelector('.bubble');
+  if (!bubble) {
+    bubble = document.createElement('div');
+    bubble.className = 'bubble markdown-content';
+    node.insertBefore(bubble, node.querySelector('.generation-status'));
   }
+  const legacyThought = /^\s*<\/?think(?:\s|>)/i.test(message.text);
+  const text = legacyThought
+    ? sanitizeModelOutput(message.text, { streaming: true })
+    : message.text;
+  if (renderedMarkdown.get(bubble) === text) return;
+  // Recria o DOM seguro somente quando o texto mudou, no máximo 10 fps.
+  bubble.replaceChildren(renderMarkdown(text));
+  renderedMarkdown.set(bubble, text);
   const stage = dom['chat-stage'];
   if (stage.scrollHeight - stage.scrollTop - stage.clientHeight < 180) {
     stage.scrollTop = stage.scrollHeight;
   }
 }
 
+const streamPaint = createThrottledUpdater(paintStreamingMessage, { intervalMs: 100 });
+
+function updateStreamingMessage(message) {
+  const node = currentStreamNode(message);
+  if (!node) return;
+  const progress = node.querySelector('.generation-label');
+  if (progress && progress.textContent !== (message.progress || 'Gerando resposta…')) {
+    progress.textContent = message.progress || 'Gerando resposta…';
+  }
+  if (message.text) streamPaint.enqueue(message);
+}
+
 function renderAll() {
+  // Evita um repaint atrasado depois de concluir, trocar ou remover conversa.
+  streamPaint.cancel();
   renderNavigation();
   renderMessages();
   updateSendButton();
