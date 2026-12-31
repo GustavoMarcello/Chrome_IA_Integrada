@@ -1,18 +1,17 @@
 import { findModel } from './modelCatalog.js';
+import { WorkerRpcClient } from './workerRpcClient.js';
 import { LanguageService } from './languageService.js';
 import { sanitizeModelOutput, isCompactQwen, compactQwenInstruction, generationOptionsForModel, webLLMInstruction } from './modelOutput.js';
 
 export class WebLLMService {
   constructor({ workerFactory, languageService = new LanguageService() } = {}) {
     this.languages = languageService;
-    this.workerFactory = workerFactory || (() => new Worker(
+    this.rpc = new WorkerRpcClient(workerFactory || (() => new Worker(
       new URL('../workers/webllmWorker.js', import.meta.url), { type: 'module' }
-    ));
+    )));
     this.modelId = null;
     this.loadedId = null;
-    this.worker = null;
-    this.nextRequestId = 0;
-    this.pending = new Map();
+    this.loading = null;
   }
 
   setModel(id) {
@@ -21,47 +20,15 @@ export class WebLLMService {
     this.modelId = id;
   }
 
-  getWorker() {
-    if (this.worker) return this.worker;
-    const worker = this.workerFactory();
-    worker.onmessage = ({ data }) => {
-      const task = this.pending.get(data?.id);
-      if (!task) return;
-      if (data.kind === 'progress') return task.onProgress?.(data);
-      if (data.kind === 'token') return task.onToken?.(data.value);
-      this.pending.delete(data.id);
-      if (data.kind === 'error') task.reject(new Error(data.message || 'Erro WebLLM.'));
-      else task.resolve(data.value);
-    };
-    worker.onerror = () => this.abort(new Error('Falha ao executar o WebLLM. Confira os arquivos instalados.'));
-    this.worker = worker;
-    return worker;
-  }
-
-  request(type, fields = {}, { onProgress, onToken, signal } = {}) {
-    if (signal?.aborted) return Promise.reject(new DOMException('Cancelado', 'AbortError'));
-    return new Promise((resolve, reject) => {
-      const id = ++this.nextRequestId;
-      const worker = this.getWorker();
-      const cleanup = () => signal?.removeEventListener('abort', cancel);
-      const cancel = () => this.abort(new DOMException('Cancelado', 'AbortError'));
-      this.pending.set(id, {
-        onProgress, onToken,
-        resolve: (value) => { cleanup(); resolve(value); },
-        reject: (error) => { cleanup(); reject(error); }
-      });
-      signal?.addEventListener('abort', cancel, { once: true });
-      worker.postMessage({ id, type, ...fields });
-    });
+  // Mantém a API do serviço pequena e independente do protocolo do Worker.
+  request(type, fields = {}, callbacks = {}) {
+    return this.rpc.request(type, fields, callbacks);
   }
 
   abort(reason = new DOMException('Cancelado', 'AbortError')) {
-    this.worker?.terminate();
-    this.worker = null;
+    this.rpc.abortAll(reason);
     this.loadedId = null;
-    const tasks = [...this.pending.values()];
-    this.pending.clear();
-    for (const task of tasks) task.reject(reason);
+    this.loading = null;
   }
 
   releaseSession() {
@@ -107,19 +74,36 @@ export class WebLLMService {
 
   async downloadModel(id, onProgress = () => {}, { signal } = {}) {
     if (!findModel(id)) throw new TypeError('Modelo desconhecido.');
-    if (this.loadedId === id) return;
-    await this.request('load', { modelId: id }, { onProgress, signal });
-    this.loadedId = id;
+    if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
+    // Um Worker que falhou nunca representa um modelo ainda carregado.
+    if (this.loadedId === id && this.rpc.worker) return;
+    if (this.loading) {
+      if (this.loading.id !== id) {
+        throw new Error('Outro modelo ainda está sendo carregado.');
+      }
+      return this.loading.promise;
+    }
+
+    const promise = this.request('load', { modelId: id }, { onProgress, signal })
+      .then(() => { this.loadedId = id; });
+    this.loading = { id, promise };
+    try {
+      await promise;
+    } finally {
+      if (this.loading?.promise === promise) this.loading = null;
+    }
   }
 
   async removeModel(id) {
     if (!findModel(id)) throw new TypeError('Modelo desconhecido.');
-    if (this.loadedId === id) this.abort();
-    return this.request('remove', { modelId: id });
+    // Não excluir pesos enquanto existe uma carga simultânea em andamento.
+    if (this.loading) await this.loading.promise;
+    await this.request('remove', { modelId: id });
+    if (this.loadedId === id) this.loadedId = null;
   }
 
   prepareModel(onStatus = () => {}) {
-    if (this.loadedId === this.modelId) return Promise.resolve();
+    if (this.loadedId === this.modelId && this.rpc.worker) return Promise.resolve();
     return this.downloadModel(this.modelId, ({ progress, text }) => {
       onStatus('Carregando modelo WebGPU: ' + Math.round(progress * 100) + '% ' + text);
     });
