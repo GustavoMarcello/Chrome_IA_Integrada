@@ -10,23 +10,33 @@ test('Top K não aparece na interface nem nas preferências gerais',async()=>{
   assert.doesNotMatch(html,/\bTop K\b/i);
   assert.doesNotMatch(app,/\bdom\.topk\b/);
   assert.deepEqual(normalizeSettings({temperature:1.1,topK:8,answerLength:'short'}),{
-    temperature:1.1,answerLength:'short'
+    answerLength:'short'
   });
+  assert.doesNotMatch(html, /id="temperature"/i);
+  assert.doesNotMatch(app, /dom\.temperature\b/);
 });
 
-test('extensão usa defaultTopK fornecido pelo modelo, nunca o 8 fixo',()=>{
+test('extensão usa defaultTopK e temperatura automática, sem overrides antigos',()=>{
   const provider=new ChromePromptProvider();
   const params={defaultTopK:3,maxTopK:128,maxTemperature:2,defaultTemperature:1};
-  assert.deepEqual(provider.samplingOptions({temperature:0.8},params),{
-    temperature:0.8,topK:3
+  assert.deepEqual(provider.samplingOptions({temperature:2,answerLength:'short'},params),{
+    temperature:0.3,topK:3
   });
-  assert.equal(provider.samplingOptions({temperature:100},params).temperature,2);
+  assert.deepEqual(provider.samplingOptions({temperature:2,answerLength:'balanced'},params),{
+    temperature:0.4,topK:3
+  });
+  assert.equal(provider.samplingOptions({answerLength:'short'},{
+    ...params,maxTemperature:0.2
+  }).temperature,0.2);
 });
 
-test('versão web não inclui Top K e continua aceitando criatividade aproximada',()=>{
+test('versão web usa amostragem automática conforme tamanho escolhido',()=>{
   const provider=new ChromePromptProvider();
-  assert.deepEqual(provider.samplingOptions({temperature:1.0},null),{
-    samplingMode:approximateSampling(1.0)
+  assert.deepEqual(provider.samplingOptions({temperature:2,answerLength:'detailed'},null),{
+    samplingMode:approximateSampling(0.3)
+  });
+  assert.deepEqual(provider.samplingOptions({answerLength:'balanced'},null),{
+    samplingMode:approximateSampling(0.4)
   });
 });
 

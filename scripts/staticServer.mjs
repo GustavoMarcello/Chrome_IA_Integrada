@@ -6,6 +6,7 @@ const TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
@@ -18,12 +19,16 @@ const SECURITY_HEADERS = Object.freeze({
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Resource-Policy': 'same-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()',
+  'X-Permitted-Cross-Domain-Policies': 'none',
   'Content-Security-Policy': [
     "default-src 'none'",
-    "script-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self'",
     "img-src 'self' blob: data:",
-    "connect-src 'self'",
+    "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://*.xethub.hf.co https://raw.githubusercontent.com https://*.githubusercontent.com",
+    "worker-src 'self'",
     "font-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
@@ -35,8 +40,9 @@ const SECURITY_HEADERS = Object.freeze({
 // Nunca servir manifests, arquivos .env, testes, scripts Node, Git ou dependências.
 export function isPublicAsset(pathname) {
   if (pathname === '/') return true;
-  if (['/index.html', '/index.js', '/style.css'].includes(pathname)) return true;
-  return /^\/(?:services|providers|app|ui)\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.js$/.test(pathname) ||
+  if (['/index.html', '/index.js', '/style.css', '/sw.js',
+    '/vendor/webllm/index.js', '/assets/offline-assets.json'].includes(pathname)) return true;
+  return /^\/(?:services|providers|app|ui|workers)\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.js$/.test(pathname) ||
     /^\/scripts\/boot-check\.js$/.test(pathname) ||
     /^\/assets\/[a-zA-Z0-9_-]+\.(?:png|webp|svg|ico)$/.test(pathname);
 }

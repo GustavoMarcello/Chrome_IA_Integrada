@@ -290,3 +290,43 @@ button:disabled { opacity: .48; cursor: not-allowed; }
 @media(prefers-reduced-motion: reduce) {
   .thinking-dots i, .message.assistant.streaming .bubble::after { animation: none; }
 }
+
+/* Tabelas Markdown: rolagem horizontal, legibilidade e células acessíveis. */
+.markdown-content .table-scroll { max-width: 100%; overflow-x: auto; margin: .75em 0 1.1em; border: 1px solid #424a60; border-radius: 10px; }
+.markdown-content .table-scroll table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: normal; }
+.markdown-content .table-scroll th, .markdown-content .table-scroll td { border-bottom: 1px solid #353b4b; padding: 9px 12px; vertical-align: top; overflow-wrap: normal; min-width: 100px; }
+.markdown-content .table-scroll th { color: #e1e7ff; background: #292f41; font-weight: 650; }
+.markdown-content .table-scroll tbody tr:last-child td { border-bottom: 0; }
+.markdown-content .table-scroll tbody tr:nth-child(even) { background: #202431; }
+
+/* Gerenciador de modelos locais */
+.models-toggle { border: 1px solid #444a5c; border-radius: 999px; }
+.models-panel { position: absolute; top: 64px; right: 20px; z-index: 5;
+  width: min(560px, calc(100% - 40px)); max-height: calc(100dvh - 85px); overflow-y: auto;
+  padding: 21px; border: 1px solid #454b61; border-radius: 15px;
+  background: #242631; box-shadow: 0 20px 65px #000b; }
+.models-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.models-heading strong { font-size: 15px; }
+.models-heading p, .models-panel small { margin: 6px 0 16px; line-height: 1.5; color: #b5b9ca; font-size: 12px; }
+.models-list { display: flex; flex-direction: column; gap: 10px; }
+.model-row { border: 1px solid #3d4456; border-radius: 11px; padding: 11px 12px; }
+.model-row.selected { border-color: #a0b2ee; background: #303549; }
+.model-row-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.model-row-title strong { font-size: 13px; }
+.model-row-meta { font-size: 11px; color: #acb2c5; margin-top: 4px; line-height: 1.5; }
+.model-row-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.model-row-actions button { color: #e7eaf8; border: 1px solid #526078; border-radius: 7px; padding: 6px 10px; background: #343d52; font-size: 12px; }
+.model-row-actions button:hover:not(:disabled) { background: #485573; }
+.model-row-actions .model-delete { background: transparent; border-color: #634348; color: #efacb3; }
+.model-row-actions .model-installed { color: #bde8c9; background: transparent; border-color: #43614a; }
+.models-progress { min-height: 1.5em; font-size: 12px; color: #b4c9ff; line-height: 1.5; }
+@media(max-width: 850px) { .models-toggle { font-size: 11px; padding: 8px; } }
+
+.model-download-controls { display: flex; gap: 10px; align-items: center; margin: 9px 0; }
+.model-download-controls progress { flex: 1; min-width: 0; height: 11px; accent-color: #9baff0; }
+.model-download-controls button { border: 1px solid #766570; background: #3a303b; color: #ffd9dd; border-radius: 7px; padding: 7px 10px; font-size: 12px; }
+
+/* Alinhamento de Markdown por classes: CSP continua bloqueando CSS inline. */
+.markdown-content .table-scroll .align-left { text-align: left; }
+.markdown-content .table-scroll .align-center { text-align: center; }
+.markdown-content .table-scroll .align-right { text-align: right; }

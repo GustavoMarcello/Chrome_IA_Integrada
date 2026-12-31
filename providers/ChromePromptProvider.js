@@ -1,4 +1,5 @@
 import { AIProvider } from './AIProvider.js';
+import { automaticTemperatureForModel } from '../services/samplingProfiles.js';
 
 export const SAMPLING_MODES = Object.freeze([
   'most-predictable','predictable','slightly-predictable',
@@ -35,15 +36,16 @@ export class ChromePromptProvider extends AIProvider {
   }
   destroySession(session) { session?.destroy?.(); }
   samplingOptions(settings, parameters) {
+    const temperature = automaticTemperatureForModel(this.id, settings?.answerLength);
     if (parameters) {
-      // A Prompt API exige temperature e topK juntos na extensão.
-      // Usamos o defaultTopK real do modelo, sem expor um valor fixo na interface.
+      // A extensão exige temperature e topK juntos. Sem slider público:
+      // usamos o valor conservador do perfil e o defaultTopK real do modelo.
       return {
-        temperature: Math.max(0, Math.min(parameters.maxTemperature, settings.temperature)),
+        temperature: Math.max(0, Math.min(parameters.maxTemperature, temperature)),
         topK: parameters.defaultTopK
       };
     }
-    return { samplingMode: approximateSampling(settings.temperature) };
+    return { samplingMode: approximateSampling(temperature) };
   }
   async numericParameters() {
     if (!globalThis.chrome?.runtime?.id || typeof this.api?.params !== 'function') return null;

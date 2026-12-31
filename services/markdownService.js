@@ -5,12 +5,61 @@
 import { detectCodeLanguage, normalizeCodeLanguage, labelCodeLanguage } from './codeLanguage.js';
 import { appendHighlightedCode } from './syntaxHighlight.js';
 
+
+/** Recupera tabelas compactadas em uma só linha sem alterar blocos de código. */
+export function expandCompactTables(source) {
+  let inFence = false;
+  return String(source ?? '').split('\n').map((line) => {
+    if (/^\s{0,3}(?:\x60{3,}|~{3,})/.test(line)) inFence = !inFence;
+    if (inFence || !/\|\s*:?-{3,}:?\s*\|/.test(line) ||
+        !/\|\s+\|\s*\S/.test(line)) return line;
+    let expanded = line.replace(/\|\s+\|/g, '|\n|');
+    const start = expanded.indexOf('|');
+    if (start > 0 && /:\s*$/.test(expanded.slice(0, start))) {
+      expanded = expanded.slice(0, start).trimEnd() + '\n\n' + expanded.slice(start);
+    }
+    return expanded;
+  }).join('\n');
+}
+
+function splitTableRow(line) {
+  const value = line.trim();
+  if (!value.includes('|')) return null;
+  const cells = [];
+  let cell = '';
+  let escaped = false;
+  let inCode = false;
+  for (const ch of value) {
+    if (escaped) { cell += ch; escaped = false; continue; }
+    if (ch === '\\') { cell += ch; escaped = true; continue; }
+    if (ch === '\x60') inCode = !inCode;
+    if (ch === '|' && !inCode) { cells.push(cell.trim()); cell = ''; }
+    else cell += ch;
+  }
+  cells.push(cell.trim());
+  if (value.startsWith('|')) cells.shift();
+  if (value.endsWith('|')) cells.pop();
+  return cells.length >= 2 ? cells : null;
+}
+
+function parseDividerRow(line, columns) {
+  const cells = splitTableRow(line);
+  if (!cells || cells.length !== columns ||
+      !cells.every((cell) => /^:?-{3,}:?$/.test(cell))) return null;
+  return cells.map((cell) => cell.startsWith(':') && cell.endsWith(':')
+    ? 'center' : cell.endsWith(':') ? 'right' : 'left');
+}
+
 export function parseMarkdownBlocks(input) {
-  const lines = String(input ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const lines = expandCompactTables(String(input ?? '').replace(/\r\n?/g, '\n')).split('\n');
   const blocks = [];
   let index = 0;
   const listPattern = /^(\s{0,3})([-+*]|\d+[.)])\s+(.+)$/;
-  const isBlockStart = (line) =>
+  const isTableHeader = (at) => {
+    const header = splitTableRow(lines[at] || '');
+    return Boolean(header && parseDividerRow(lines[at + 1] || '', header.length));
+  };
+  const isBlockStart = (line, at) => (at !== undefined && isTableHeader(at)) ||
     /^\s{0,3}(?:`{3,}|~{3,})/.test(line) ||
     /^\s{0,3}#{1,6}\s+/.test(line) ||
     /^\s{0,3}>\s?/.test(line) ||
@@ -21,6 +70,20 @@ export function parseMarkdownBlocks(input) {
   while (index < lines.length) {
     const line = lines[index];
     if (!line.trim()) { index++; continue; }
+    if (isTableHeader(index)) {
+      const headers = splitTableRow(lines[index]);
+      const align = parseDividerRow(lines[index + 1], headers.length);
+      index += 2;
+      const rows = [];
+      while (index < lines.length && lines[index].trim()) {
+        const cells = splitTableRow(lines[index]);
+        if (!cells || cells.length !== headers.length) break;
+        rows.push(cells);
+        index++;
+      }
+      blocks.push({ type: 'table', headers, align, rows });
+      continue;
+    }
 
     const fence = /^\s{0,3}(`{3,}|~{3,})([^\s]*)\s*$/.exec(line);
     if (fence) {
@@ -89,7 +152,7 @@ export function parseMarkdownBlocks(input) {
     }
 
     const paragraph = [];
-    while (index < lines.length && lines[index].trim() && (!paragraph.length || !isBlockStart(lines[index]))) {
+    while (index < lines.length && lines[index].trim() && (!paragraph.length || !isBlockStart(lines[index], index))) {
       paragraph.push(lines[index++].trim());
     }
     if (paragraph.length) blocks.push({ type: 'paragraph', text: paragraph.join(' ') });
@@ -213,6 +276,35 @@ export function renderMarkdown(source, doc = document) {
         pre.appendChild(code);
         node.appendChild(header);
         node.appendChild(pre);
+        break;
+      }
+      case 'table': {
+        node = doc.createElement('div');
+        node.className = 'table-scroll';
+        const table = doc.createElement('table');
+        const head = doc.createElement('thead');
+        const headerRow = doc.createElement('tr');
+        for (const [i, value] of block.headers.entries()) {
+          const th = doc.createElement('th');
+          th.className = 'align-' + block.align[i];
+          renderInline(th, parseInlineTokens(value), doc);
+          headerRow.appendChild(th);
+        }
+        head.appendChild(headerRow);
+        table.appendChild(head);
+        const body = doc.createElement('tbody');
+        for (const cells of block.rows) {
+          const row = doc.createElement('tr');
+          for (const [i, value] of cells.entries()) {
+            const td = doc.createElement('td');
+            td.className = 'align-' + block.align[i];
+            renderInline(td, parseInlineTokens(value), doc);
+            row.appendChild(td);
+          }
+          body.appendChild(row);
+        }
+        table.appendChild(body);
+        node.appendChild(table);
         break;
       }
       case 'list':

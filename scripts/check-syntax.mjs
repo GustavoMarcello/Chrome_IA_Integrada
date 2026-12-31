@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const dirs=['.','services','providers','app','ui','scripts','extension'];
+const dirs=['.','services','providers','app','ui','scripts','extension','workers'];
 const files=[];
 for(const dir of dirs){
   const names=await readdir(dir,{withFileTypes:true});

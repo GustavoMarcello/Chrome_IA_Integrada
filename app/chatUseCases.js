@@ -33,8 +33,18 @@ async function submitChat() {
   // primeira escrita no IndexedDB estiver pendente.
   const settings = { ...state.settings };
   // Esta chamada ocorre diretamente a partir do gesto de envio, antes de awaits.
-  const modelPreparation = ai.prepareModel((message) => updateStatus(message));
-  languages.preparePortuguesePair(text, (message) => updateStatus(message));
+  let modelPreparation;
+  try {
+    modelPreparation = Promise.resolve(ai.prepareModel((message) => updateStatus(message)));
+  } catch (error) {
+    modelPreparation = Promise.reject(error);
+  }
+  // A preparação precisa começar no gesto de envio (Chrome Built-in AI), mas
+  // a persistência IndexedDB acontece antes do await. Registrar o handler já
+  // evita unhandledRejection sem esconder erros da geração subsequente.
+  void modelPreparation.catch(() => {});
+  // Provedores anteriores e simulados continuam usando as ferramentas nativas.
+  if (ai.requiresLanguageTools?.() !== false) languages.preparePortuguesePair(text, (message) => updateStatus(message));
   const existingConversation = currentConversation();
   const chat = existingConversation || makeConversation();
   const oldTitle = chat.title;
@@ -53,6 +63,8 @@ async function submitChat() {
   try {
     await saveChat(chat); // Salvar a pergunta antes de chamar o modelo.
   } catch (error) {
+    // Se a pergunta não pôde ser salva, não manter download/inferência em curso.
+    ai.abort?.();
     chat.messages.pop();
     chat.title = oldTitle;
     chat.updatedAt = oldUpdatedAt;
@@ -100,6 +112,10 @@ async function submitChat() {
     assistantMessage.modelLanguage = result.modelLanguage;
     assistantMessage.detectedLanguage = result.detectedLanguage;
     assistantMessage.samplingApplied = result.samplingApplied;
+    if (result.repetitionDetected) {
+      assistantMessage.partial = true;
+      notify('O modelo repetiu um padrão e a geração foi interrompida. A resposta é parcial e pode conter informações incorretas. Reformule a pergunta ou escolha um modelo maior.', 0);
+    }
     assistantMessage.language = result.detectedLanguage;
     userMessage.language = result.detectedLanguage;
     chat.language = result.detectedLanguage;

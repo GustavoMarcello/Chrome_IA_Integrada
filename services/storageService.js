@@ -16,6 +16,7 @@ export class StorageService {
         reject(new Error('Este navegador não disponibiliza IndexedDB.'));
         return;
       }
+      let blocked = false;
       const request = indexedDB.open('chrome-ia-integrada-local', 1);
       request.onupgradeneeded = () => {
         const db = request.result;
@@ -27,9 +28,25 @@ export class StorageService {
           db.createObjectStore('projects', { keyPath: 'id' });
         }
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const db = request.result;
+        // Uma abertura que já foi rejeitada não pode manter conexão oculta.
+        if (blocked) {
+          db.close();
+          return;
+        }
+        db.onversionchange = () => {
+          // Libera outras abas que precisam atualizar o esquema local.
+          db.close();
+          this.dbPromise = null;
+        };
+        resolve(db);
+      };
       request.onerror = () => reject(request.error || new Error('Falha ao abrir histórico local.'));
-      request.onblocked = () => reject(new Error('Feche outras abas antigas deste aplicativo e tente novamente.'));
+      request.onblocked = () => {
+        blocked = true;
+        reject(new Error('Feche outras abas antigas deste aplicativo e tente novamente.'));
+      };
     }).catch((error) => {
       this.dbPromise = null;
       throw error;
@@ -117,8 +134,8 @@ export class StorageService {
   }
 
   async requestPersistence() {
-    if (!navigator.storage?.persist) return false;
-    return navigator.storage.persist();
+    if (!globalThis.navigator?.storage?.persist) return false;
+    return globalThis.navigator.storage.persist();
   }
 
   async exportBackup(conversations, projects) {

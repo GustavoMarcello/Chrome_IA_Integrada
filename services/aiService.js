@@ -224,7 +224,6 @@ export class AIService {
       };
       const configKey = JSON.stringify({
         providerId: this.provider.id, targetLanguage, hasImages,
-        temperature: settings.temperature,
         answerLength: settings.answerLength || 'short'
       });
       const reuse = !compactHistory &&
@@ -303,7 +302,7 @@ export class AIService {
         promptParts.push({ type: 'image', value: image.blob });
       }
 
-      const {finalText,finalSource,rawResponse} = await collectModelResponse({
+      const {finalText,finalSource,rawResponse,repetitionDetected} = await collectModelResponse({
         stream: this.provider.stream(
           this.session, [{role:'user',content:promptParts}], {signal}
         ),
@@ -321,12 +320,13 @@ export class AIService {
       // O histórico vivo do modelo contém a saída original. Se o modelo
       // gerou duas cópias, reconstruímos a sessão no próximo turno a partir
       // da resposta limpa salva no IndexedDB, sem contaminar as próximas respostas.
-      if (finalSource !== rawResponse) this.releaseSession();
+      if (finalSource !== rawResponse || repetitionDetected) this.releaseSession();
       return {
         text: finalText,
         modelText: finalSource,
         modelLanguage: targetLanguage,
         detectedLanguage,
+        repetitionDetected,
         samplingApplied: this.extensionParams ? 'numeric' :
           samplingEnabled ? 'preset' : 'default'
       };

@@ -3,3 +3,7 @@ node_modules/
 *.log
 coverage/
 .env
+
+# Artefatos gerados localmente pelo npm run build:vendor
+vendor/
+assets/offline-assets.json

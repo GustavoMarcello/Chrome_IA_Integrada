@@ -7,12 +7,12 @@ import { request } from 'node:http';
 import { createStaticServer, parseLocalAsset, isPublicAsset, isAllowedHost } from '../scripts/staticServer.mjs';
 
 test('somente arquivos públicos explícitos são permitidos', () => {
-  for (const path of ['/', '/index.js', '/style.css', '/services/aiService.js', '/providers/chrome/ChromePromptProvider.js', '/scripts/boot-check.js']) {
+  for (const path of ['/', '/index.js', '/style.css', '/services/aiService.js', '/providers/chrome/ChromePromptProvider.js', '/scripts/boot-check.js', '/workers/webllmWorker.js', '/vendor/webllm/index.js', '/sw.js', '/assets/offline-assets.json']) {
     assert.equal(isPublicAsset(path), true, path);
   }
   for (const path of ['/README.md', '/package.json', '/package-lock.json', '/manifest.json',
     '/.git/config', '/.env', '/tests/model.test.mjs', '/scripts/start.mjs',
-    '/node_modules/pkg/index.js', '/services/../../../secret', '/favicon.svg']) {
+    '/node_modules/pkg/index.js', '/vendor/private.js', '/assets/private.json', '/services/../../../secret', '/favicon.svg']) {
     assert.equal(isPublicAsset(path), false, path);
   }
 });
@@ -62,7 +62,13 @@ test('HTTP não expõe dependências ou configurações', async () => {
     assert.equal(ok.status, 200);
     assert.match(ok.body, /OK/);
     assert.match(ok.headers['content-security-policy'], /default-src 'none'/);
+    assert.match(ok.headers['content-security-policy'], /script-src 'self' 'wasm-unsafe-eval'/);
+    assert.doesNotMatch(ok.headers['content-security-policy'], /(?:^| )'unsafe-eval'/);
     assert.equal(ok.headers['x-content-type-options'], 'nosniff');
+    assert.equal(ok.headers['cross-origin-opener-policy'], 'same-origin');
+    assert.equal(ok.headers['cross-origin-resource-policy'], 'same-origin');
+    assert.match(ok.headers['permissions-policy'], /camera=\(\), microphone=\(\)/);
+    assert.doesNotMatch(ok.headers['content-security-policy'], /'unsafe-inline'/);
     assert.equal((await send(port, '/package.json')).status, 404);
     assert.equal((await send(port, '/index.html', 'attacker.example:43721')).status, 403);
     assert.equal((await send(port, '/services/public.js')).status, 200);

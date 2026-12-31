@@ -78,3 +78,23 @@ test('separação de código Markdown mantém exatamente os caracteres recebidos
   assert.equal(result.map(s=>s.text).join(''),'Before.\n\x60\x60\x60js\nconst x = 1;\n\x60\x60\x60\nAfter');
   assert.equal(result.filter(s=>s.type==='code').map(s=>s.text).join(''),'\x60\x60\x60js\nconst x = 1;\n\x60\x60\x60\n');
 });
+
+
+test('pipeline Chrome interrompe sequência artificial e devolve resposta parcial', async () => {
+  const prefix = 'Jogos que me lembro:\n- Gran Turismo 4\n';
+  const loop = Array.from({length: 14}, (_,i) => '- Call of Duty: Ghosts ' + (i + 2) + '\n').join('');
+  async function* stream() {
+    const text = prefix + loop;
+    for (let i = 0; i < text.length; i += 25) yield text.slice(i, i + 25);
+  }
+  const updates = [];
+  const result = await collectModelResponse({
+    stream: stream(), original: 'Liste jogos de PS2',
+    targetLanguage: 'pt', detectedLanguage: 'pt',
+    languageService: {}, signal: {aborted: false},
+    onToken: text => updates.push(text), onStatus: () => {}
+  });
+  assert.equal(result.repetitionDetected, true);
+  assert.equal(result.finalText, prefix.trimEnd());
+  assert.equal(updates.at(-1), prefix.trimEnd());
+});

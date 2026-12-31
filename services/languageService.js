@@ -1,4 +1,4 @@
-import { languageHint, detectedLanguage } from './languageHints.js';
+import { languageHint, scriptLanguageHint, detectedLanguage } from './languageHints.js';
 import { translateTextPreservingCode } from './translateTextPreservingCode.js';
 const DIRECT_LANGUAGES = new Set(['en', 'es', 'ja', 'de', 'fr']);
 const NAMES = { en: 'inglês', pt: 'português', es: 'espanhol', ja: 'japonês', de: 'alemão', fr: 'francês' };
@@ -19,6 +19,9 @@ export class LanguageService {
     const fallback = detectedLanguage(previousLanguage) ||
       detectedLanguage(globalThis.navigator?.language) || 'pt';
     if (!input) return fallback;
+    // Escritas não latinas têm sinais fortes sem carregar o detector do Chrome.
+    const script = scriptLanguageHint(input);
+    if (script) return script;
 
     // Mensagens curtas e coloquiais são pouco confiáveis no detector estatístico.
     // Marcas claras de português, espanhol ou inglês prevalecem sobre a pontuação.
