@@ -153,11 +153,27 @@ Na primeira pergunta, o Chrome pode precisar **baixar o Gemini Nano** e, para me
 
 É normal ver mensagens como **“Preparando modelo local”**, **“Baixando modelo”** ou **“Traduzindo…”**. Aguarde a conclusão e mantenha a conexão com a internet durante esse primeiro uso.
 
+Você também pode alterar o modelo baixando outro de acordo com os requerimentos do seu computador. Verifique as opções disponíveis em **Modelos** no canto superior direito.
+
 Experimente enviar:
 
 > Explique em três frases como funciona uma inteligência artificial.
 
 Nas próximas conversas, se os modelos estiverem instalados, o Chrome geralmente não precisará baixá-los outra vez. Atualizações do navegador, falta de armazenamento ou remoção dos dados dos modelos podem exigir novo download.
+
+### Temperatura automática por modelo e tamanho
+
+A interface apresenta apenas **Curta e simples**, **Equilibrada** e **Detalhada**. A opção de temperatura manual foi removida para evitar configurações instáveis como 2.0. Temperaturas menores privilegiam a consistência; **Detalhada aumenta o limite de tokens, não a aleatoriedade**.
+
+| Modelo | Curta | Equilibrada | Detalhada |
+|---|---:|---:|---:|
+| Qwen3.5 0.8B | 0,25 | 0,35 | 0,30 |
+| Qwen3.5 2B (ambas as variantes) | 0,35 | 0,45 | 0,35 |
+| Qwen3.5 4B | 0,45 | 0,50 | 0,40 |
+| Gemma 4 E2B | 0,40 | 0,50 | 0,40 |
+| Gemini Nano (Chrome) | 0,30 | 0,40 | 0,30 |
+
+Esses números são perfis conservadores selecionados para o projeto, **não temperaturas oficiais ou garantidamente ideais**: devem ser avaliados com os modelos reais no hardware de destino. No Chrome web sem temperatura numérica, o valor é convertido para o preset de amostragem disponível. A extensão usa o valor numérico somente quando o Chrome oferece esse recurso e respeita o limite máximo do modelo. As preferências antigas de temperatura e Top K são ignoradas e não voltam a ser persistidas após atualizar o tamanho.
 
 ## 📴 Posso usar sem internet?
 
@@ -258,63 +274,3 @@ O servidor HTTP roda com módulos nativos do Node.js. A inferência WebGPU usa `
 **Feito para aprender, experimentar e conversar com IA direto no navegador.** 🚀
 
 *Este é um projeto independente e educacional. A IA local pode cometer erros; não trate respostas como fatos garantidos.*
-
-### Notas de manutenção (WebLLM)
-
-- Versões diretas fixadas: `@mlc-ai/web-llm@0.2.89` e `esbuild@0.28.2`. Antes de atualizar, valide os identificadores no [catálogo oficial](https://webllm.mlc.ai/models/).
-- `npm run build:vendor` prepara `vendor/webllm/index.js` e `assets/offline-assets.json` a partir das dependências locais. Esses artefatos são ignorados pelo Git e não expostos além dos caminhos autorizados pelo servidor HTTP.
-- O GitHub Actions instala as dependências, audita vulnerabilidades de severidade alta/crítica nas dependências de produção, executa testes, valida a sintaxe e verifica os recursos públicos. Uma instalação em Chrome com WebGPU ainda exige teste manual no hardware real.
-- A porta padrão 8080 permanece configurável via `PORT` e **a mudança de porta altera a origem do cache e do histórico**.
-- Versões de dependências e políticas de cache podem mudar; não trate o cache do navegador como armazenamento garantido.
-
-### Qualidade das respostas e prevenção de repetições
-
-- Para os modelos Qwen, a aplicação envia `extra_body.enable_thinking = false` ao WebLLM. Mesmo quando um modelo devolve `<think>...</think>`, a aplicação remove esse conteúdo **durante o streaming e antes do salvamento**, sem exibir fragmentos parciais.
-- O Qwen3.5 0.8B utiliza um prompt **curto, no idioma detectado da pergunta**, histórico reduzido, limite de tokens específico, `repetition_penalty` e temperaturas automáticas de 0,25 a 0,35 conforme o tamanho da resposta. São medidas para melhorar a estabilidade, não uma garantia de precisão factual.
-- Se houver três repetições consecutivas de um mesmo trecho longo, o streaming do 0.8B interrompe a geração e sinaliza a resposta como parcial.
-- **Limitação:** modelos pequenos ainda podem inventar informações. Para perguntas técnicas, detalhadas ou factuais, prefira o Qwen3.5 2B ou 4B e confira informações críticas em fontes confiáveis.
-
-**Teste de regressão sugerido no Chrome:**
-1. Selecione **Qwen3.5 0.8B** e pergunte em português: "Qual é a capital do Brasil? Responda em uma frase.".
-2. Faça uma segunda pergunta em português na mesma conversa, confira se não há repetições e se não aparecem tags de raciocínio.
-3. Repita com **Qwen3.5 2B** para comparar clareza. Desligue a internet e repita os testes com modelos já baixados.
-4. Confira se uma resposta interrompida por repetição mostra o aviso e não é reutilizada como resposta completa no histórico.
-
-### Idioma automático e desempenho
-
-- Cada pergunta ao WebLLM é identificada individualmente, inclusive quando o usuário alterna português, inglês, espanhol ou outro idioma entre turnos. Para idiomas de escrita não latina (por exemplo japonês, chinês e coreano), o sistema usa pistas do alfabeto; em outros casos utiliza as pistas locais e, quando disponível, o Language Detector do Chrome.
-- Os modelos WebGPU respondem diretamente no idioma detectado, sem traduzir a entrada e a saída. O idioma fica associado ao turno no histórico local. Mensagens curtas e ambíguas podem manter o idioma anterior; o usuário pode especificar o idioma quando necessário.
-- Para diminuir latência de *prefill*, o contexto enviado aos modelos WebLLM foi reduzido e o prompt de sistema ficou mais curto. O Web Worker agora filtra tags e acumula deltas incrementalmente, agrupando mensagens de streaming; a interface renderiza Markdown em intervalos controlados e evita reconstruir o conteúdo quando ele não mudou.
-- Esses ajustes reduzem trabalho no JavaScript e a sensação de travamento, mas a velocidade real de geração de tokens continua dependendo da GPU, da RAM, do modelo selecionado e do tamanho da pergunta e do histórico.
-
-### Temperatura automática por modelo e tamanho
-
-A interface apresenta apenas **Curta e simples**, **Equilibrada** e **Detalhada**. A opção de temperatura manual foi removida para evitar configurações instáveis como 2.0. Temperaturas menores privilegiam a consistência; **Detalhada aumenta o limite de tokens, não a aleatoriedade**.
-
-| Modelo | Curta | Equilibrada | Detalhada |
-|---|---:|---:|---:|
-| Qwen3.5 0.8B | 0,25 | 0,35 | 0,30 |
-| Qwen3.5 2B (ambas as variantes) | 0,35 | 0,45 | 0,35 |
-| Qwen3.5 4B | 0,45 | 0,50 | 0,40 |
-| Gemma 4 E2B | 0,40 | 0,50 | 0,40 |
-| Gemini Nano (Chrome) | 0,30 | 0,40 | 0,30 |
-
-Esses números são perfis conservadores selecionados para o projeto, **não temperaturas oficiais ou garantidamente ideais**: devem ser avaliados com os modelos reais no hardware de destino. No Chrome web sem temperatura numérica, o valor é convertido para o preset de amostragem disponível. A extensão usa o valor numérico somente quando o Chrome oferece esse recurso e respeita o limite máximo do modelo. As preferências antigas de temperatura e Top K são ignoradas e não voltam a ser persistidas após atualizar o tamanho.
-
-### Revisão de arquitetura e segurança
-
-A comunicação com o Web Worker passa por um cliente RPC isolado, que correlaciona IDs de operações, limpa listeners de cancelamento e não mantém requisições pendentes em caso de erro. As operações WebGPU são serializadas; downloads concorrentes do mesmo modelo compartilham uma única carga. Trocar para um modelo já carregado não o descarrega desnecessariamente.
-
-O catálogo consulta o cache sem bloquear a construção das demais linhas. O IndexedDB fecha conexões quando recebe `versionchange` e evita deixar conexões abertas após uma atualização bloqueada. O servidor usa allowlist de arquivos, validação estrita de Host e caminhos reais, CSP, COOP e Permissions-Policy; tabelas Markdown usam classes CSS em vez de estilos inline.
-
-O comando completo para revisar a contribuição é:
-
-```bash
-npm ci
-npm run check
-npm test
-npm audit --omit=dev --audit-level=high
-npm run build:vendor
-```
-
-Os controles são verificados no CI Linux/Windows quando aplicável. A auditoria e os testes não garantem ausência total de vulnerabilidades; inferência WebGPU, disponibilidade de modelos, uso de memória e comportamento offline ainda precisam de verificação manual em Chrome compatível. Consulte [arquitetura](docs/ARCHITECTURE.md) e [política de segurança](SECURITY.md) para as limitações.
