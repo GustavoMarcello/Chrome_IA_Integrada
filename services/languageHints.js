@@ -21,7 +21,9 @@ const EN_MARKERS = new Set([
   'is','are','does','do','tell','write','explain','describe','today','it',
   'make','could','would','should','summarize','improve','about','this','that',
   'with','give','me','some','joke','question','answer','simple','hi','hey',
-  'difference','between','generate','create','programming'
+  'difference','between','generate','create','programming',
+  'who','whose','which','has','have','had','was','were','will','did','my',
+  'know','invented','founded','history','computing','machine','learn','science'
 ]);
 const FR_MARKERS = new Set([
   'bonjour','merci','pourquoi','comment','pouvez','vous','expliquer','expliquez',
@@ -53,6 +55,11 @@ export function languageHint(text) {
   if (/\b(soy hombre|fin de año|me gustaría)\b/i.test(raw)) counts.es += 3;
   if (/\b(i am|how can i|i need|tell me|what is|how does|explain how|write a|give me)\b/i.test(normalized)) counts.en += 3;
   if (/\b(qual e|me explique|o que e|como funciona|me diga)\b/i.test(normalized)) counts.pt += 3;
+  if (/^(?:explain|describe|summarize|compare|analyze|write|tell|help)\b/i.test(normalized)) counts.en += 2;
+  if (/^(?:pourquoi|comment|pouvez|expliquez)\b/i.test(normalized)) counts.fr += 2;
+  if (/^(?:warum|kannst|erklare|erklaere)\b/i.test(normalized)) counts.de += 2;
+  if (/^(?:perche|spiegami|descrivi)\b/i.test(normalized)) counts.it += 2;
+  if (/^(?:quien|dime|cuentame)\b/i.test(normalized)) counts.es += 2;
   if (/^(?:hi|hello|hey|thanks|thank you)[!.? ]*$/i.test(raw.trim())) counts.en += 2;
   if (/^(?:oi|ola|obrigad[oa])[!.? ]*$/i.test(normalized.trim())) counts.pt += 2;
   if (/^(?:hola|gracias)[!.? ]*$/i.test(normalized.trim())) counts.es += 2;
