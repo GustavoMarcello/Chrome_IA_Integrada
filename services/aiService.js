@@ -224,7 +224,6 @@ export class AIService {
       };
       const configKey = JSON.stringify({
         providerId: this.provider.id, targetLanguage, hasImages,
-        temperature: settings.temperature,
         answerLength: settings.answerLength || 'short'
       });
       const reuse = !compactHistory &&

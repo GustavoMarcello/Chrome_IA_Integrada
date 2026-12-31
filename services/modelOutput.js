@@ -2,6 +2,7 @@
  * Helpers puros para saída WebLLM: nunca mostrar raciocínio interno.
  * Opera sobre snapshots cumulativos para lidar com tags divididas entre tokens.
  */
+import { generationPresetForModel } from './samplingProfiles.js';
 const OPEN = /^<think\s*>/i;
 const CLOSE = /^<\/think\s*>/i;
 const PREFIXES = ['<think>', '</think>'];
@@ -77,24 +78,9 @@ export function isCompactQwen(modelId) {
 }
 
 export function generationOptionsForModel(modelId, settings = {}) {
-  const requested = Number(settings.temperature);
-  const temperature = Number.isFinite(requested)
-    ? Math.max(0, Math.min(2, requested))
-    : 0.7;
-  const length = ['short', 'balanced', 'detailed'].includes(settings.answerLength)
-    ? settings.answerLength : 'short';
-  if (isCompactQwen(modelId)) {
-    return {
-      temperature: Math.max(0.2, Math.min(0.65, temperature)),
-      top_p: 0.9,
-      repetition_penalty: 1.12,
-      max_tokens: { short: 220, balanced: 340, detailed: 500 }[length]
-    };
-  }
-  return {
-    temperature,
-    max_tokens: { short: 512, balanced: 768, detailed: 1024 }[length]
-  };
+  // A preferência legada settings.temperature é intencionalmente ignorada:
+  // os parâmetros são determinados somente por modelo e tamanho da resposta.
+  return generationPresetForModel(modelId, settings.answerLength);
 }
 
 export const LANGUAGE_NAMES = Object.freeze({

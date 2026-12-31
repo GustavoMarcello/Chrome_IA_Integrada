@@ -78,11 +78,7 @@
           </select>
           <small id="answer-length-description">A IA responde diretamente ao ponto. Explicações longas somente quando você pedir ou selecionar Detalhada.</small>
         </div>
-        <label class="setting">
-          <span>Temperature <output id="temperature-value" for="temperature">0.7</output></span>
-          <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7">
-          <small>Menor: respostas mais previsíveis. Maior: mais variedade e criatividade. Na web, usa níveis aproximados de amostragem.</small>
-        </label>
+        <p class="settings-note">Cada modelo utiliza automaticamente uma configuração de geração estável para o tamanho de resposta escolhido.</p>
         <p id="parameter-notice" class="settings-note">As alterações são aplicadas à próxima resposta, criando uma nova sessão do modelo.</p>
         <p id="settings-change-hint" class="settings-change-hint" role="status" aria-live="polite" hidden>✓ Configurações salvas. As alterações serão aplicadas à próxima resposta.</p>
       </section>

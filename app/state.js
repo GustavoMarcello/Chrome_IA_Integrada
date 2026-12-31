@@ -1,5 +1,4 @@
 export const DEFAULT_SETTINGS = Object.freeze({
-  temperature: 0.7,
   answerLength: 'short'
 });
 
@@ -17,10 +16,11 @@ export function createAppState() {
 
 export function normalizeSettings(input) {
   if (!input || typeof input !== 'object') return { ...DEFAULT_SETTINGS };
-  const temperature=Number(input.temperature);
+  // Remove configurações legadas de temperatura (inclusive 2.0) e topK.
   return {
-    temperature:Number.isFinite(temperature) ? Math.max(0,Math.min(2,temperature)) : DEFAULT_SETTINGS.temperature,
-    answerLength:['short','balanced','detailed'].includes(input.answerLength) ? input.answerLength : DEFAULT_SETTINGS.answerLength
+    answerLength: ['short', 'balanced', 'detailed'].includes(input.answerLength)
+      ? input.answerLength
+      : DEFAULT_SETTINGS.answerLength
   };
 }
 

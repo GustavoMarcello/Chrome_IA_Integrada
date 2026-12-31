@@ -15,7 +15,7 @@ const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
   'close-sidebar', 'open-sidebar', 'export-backup', 'current-project-label', 'model-status',
   'settings-toggle', 'settings-panel', 'models-toggle', 'models-panel', 'models-close', 'models-list', 'models-progress', 'model-download-controls', 'model-download-progress', 'model-download-cancel',
-  'parameter-mode', 'answer-length', 'temperature', 'temperature-value',
+  'parameter-mode', 'answer-length',
   'parameter-notice', 'settings-change-hint', 'chat-stage', 'welcome-view', 'messages',
   'notice', 'chat-form', 'image-tray', 'prompt', 'send-button', 'stop-button',
   'confirm-dialog', 'confirm-title', 'confirm-description', 'project-dialog', 'project-form',
@@ -95,15 +95,12 @@ async function exportBackup() {
 
 function updateSettingsUI() {
   dom['answer-length'].value = state.settings.answerLength || 'short';
-  dom.temperature.value = state.settings.temperature;
-  dom['temperature-value'].value = state.settings.temperature;
-  const numeric = Boolean(state.capabilities?.numeric);
   dom['parameter-mode'].textContent = ai.requiresLanguageTools()
-    ? (numeric ? 'Extensão • Temperature numérica' : 'Chrome • criatividade aproximada')
-    : 'WebGPU • Temperature numérica';
-  dom['parameter-notice'].textContent = numeric
-    ? 'A Temperature será aplicada à próxima resposta. Os demais parâmetros são gerenciados pelo modelo.'
-    : 'A Prompt API do Chrome usa o nível de criatividade mais próximo quando disponível. As alterações valem para a próxima resposta.';
+    ? 'Chrome • ajuste automático'
+    : 'WebGPU • ajuste automático';
+  dom['parameter-notice'].textContent =
+    'O tamanho escolhido ajusta automaticamente os parâmetros do modelo. ' +
+    'As alterações valem para a próxima resposta.';
 }
 function initializeEvents() {
   dom['new-chat'].addEventListener('click', createNewChat);
@@ -132,9 +129,6 @@ function initializeEvents() {
 
   dom['answer-length'].addEventListener('change', () => {
     changeSetting('answerLength', dom['answer-length'].value);
-  });
-  dom.temperature.addEventListener('input', () => {
-    changeSetting('temperature', Number(dom.temperature.value));
   });
   dom.prompt.addEventListener('input', updateSendButton);
   dom.prompt.addEventListener('keydown', (event) => {
