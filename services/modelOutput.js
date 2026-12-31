@@ -107,3 +107,19 @@ export function compactQwenInstruction() {
     'Quando houver código, use um bloco Markdown com a linguagem correta.'
   ].join(' ');
 }
+
+/** Monta somente os parâmetros aceitos pelo WebLLM na versão fixada. */
+export function buildWebLLMRequest(modelId, messages, options = {}) {
+  return {
+    messages,
+    stream: true,
+    temperature: options.temperature,
+    max_tokens: options.max_tokens,
+    ...(options.top_p !== undefined ? { top_p: options.top_p } : {}),
+    ...(options.repetition_penalty !== undefined
+      ? { repetition_penalty: options.repetition_penalty } : {}),
+    ...(typeof modelId === 'string' && modelId.startsWith('Qwen3')
+      ? { extra_body: { enable_thinking: false } }
+      : {})
+  };
+}

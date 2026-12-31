@@ -80,3 +80,71 @@ test('cancelamento da transferência encerra o worker e rejeita com AbortError',
   await assert.rejects(result, { name: 'AbortError' });
   assert.equal(fake.terminated, true);
 });
+
+
+test('serviço filtra raciocínio mesmo com tokens parciais do worker', async () => {
+  const raw = '<think>texto secreto</think>\n\nResposta final.';
+  const worker = {
+    onmessage: null,
+    postMessage(request) {
+      queueMicrotask(() => {
+        if (request.type !== 'generate') return;
+        for (let index = 1; index <= raw.length; index++) {
+          this.onmessage?.({ data: {
+            id: request.id, kind: 'token', value: raw.slice(0, index)
+          } });
+        }
+        this.onmessage?.({ data: {
+          id: request.id, kind: 'result', value: { text: raw, repetitionDetected: false }
+        } });
+      });
+    },
+    terminate() {}
+  };
+  const service = new WebLLMService({ workerFactory: () => worker });
+  service.setModel('Qwen3.5-0.8B-q4f16_1-MLC');
+  const tokens = [];
+  const result = await service.generate({
+    userMessage: { text: 'Responda em português' },
+    priorMessages: [], settings: { temperature: 1.6 },
+    signal: new AbortController().signal, modelPreparation: Promise.resolve(),
+    onToken: (value) => tokens.push(value), onStatus: () => {}
+  });
+  assert.equal(result.text, 'Resposta final.');
+  assert.equal(result.modelText, 'Resposta final.');
+  assert.ok(tokens.length > 0);
+  assert.ok(tokens.every((value) => !/think|secreto/i.test(value)));
+});
+
+test('0.8B limita histórico e configura o sampling para português', async () => {
+  const sent = [];
+  const fake = {
+    onmessage: null,
+    postMessage(request) {
+      sent.push(request);
+      queueMicrotask(() => this.onmessage?.({ data: {
+        id: request.id, kind: 'result', value: { text: 'Certo.', repetitionDetected: true }
+      } }));
+    },
+    terminate() {}
+  };
+  const service = new WebLLMService({ workerFactory: () => fake });
+  service.setModel('Qwen3.5-0.8B-q4f16_1-MLC');
+  const priorMessages = Array.from({ length: 16 }, (_, i) => ({
+    role: i % 2 ? 'assistant' : 'user', text: 'Pergunta ' + i + ' ' + 'x'.repeat(2000)
+  }));
+  const result = await service.generate({
+    userMessage: { text: 'Qual é a capital do Brasil?' },
+    priorMessages, settings: { temperature: 2, answerLength: 'short' },
+    signal: new AbortController().signal, modelPreparation: Promise.resolve(),
+    onToken: () => {}, onStatus: () => {}
+  });
+  const req = sent.find((item) => item.type === 'generate');
+  assert.equal(req.messages.length, 6);
+  assert.ok(req.messages.slice(1, -1).every((item) => item.content.length <= 900));
+  assert.match(req.messages[0].content, /português brasileiro/i);
+  assert.ok(req.options.repetition_penalty > 1);
+  assert.equal(req.options.temperature, 0.65);
+  assert.equal(result.repetitionDetected, true);
+  assert.equal(result.text, 'Certo.');
+});

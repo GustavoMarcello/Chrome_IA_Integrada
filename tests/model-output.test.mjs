@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  sanitizeModelOutput, findRepeatedTail, isCompactQwen,
+  generationOptionsForModel, compactQwenInstruction, buildWebLLMRequest
+} from '../services/modelOutput.js';
+
+test('remove raciocínio entre tags e mantém a resposta final', () => {
+  assert.equal(sanitizeModelOutput('<think>Pensando sobre isso.</think>\n\nOlá!'), 'Olá!');
+  assert.equal(sanitizeModelOutput('Antes <THINK >segredo</THINK> depois'), 'Antes  depois');
+  assert.equal(sanitizeModelOutput('</think>\nResposta'), 'Resposta');
+  assert.equal(sanitizeModelOutput('<think>sem fechamento'), '');
+});
+
+test('streaming caractere a caractere não vaza fragmentos de tags', () => {
+  const raw = '<think>Raciocínio privado.</think>\n\nResposta em português.';
+  for (let n = 1; n <= raw.length; n++) {
+    const preview = sanitizeModelOutput(raw.slice(0, n), { streaming: true });
+    assert.ok(!/raciocínio|<thi|<\/thi|privado/i.test(preview), 'vazamento em ' + n);
+    if (n < raw.indexOf('</think>') + '</think>'.length) assert.equal(preview, '');
+  }
+  assert.equal(sanitizeModelOutput(raw), 'Resposta em português.');
+});
+
+test('não altera comparações nem prosa sem tags especiais', () => {
+  const answer = 'O valor de x < 10 e y > 2.';
+  assert.equal(sanitizeModelOutput(answer), answer);
+  assert.equal(sanitizeModelOutput('olá <thi', { streaming: true }), 'olá ');
+  assert.equal(sanitizeModelOutput('olá <think', { streaming: false }), 'olá ');
+});
+
+test('repetição longa é interrompível sem apagar a primeira cópia', () => {
+  const fragment = 'A resposta é que o sol nasce a leste. ';
+  const repeated = fragment.repeat(3);
+  const loop = findRepeatedTail(repeated);
+  assert.ok(loop);
+  assert.equal(repeated.slice(0, loop.cutAt).trim(), fragment.trim());
+  assert.equal(findRepeatedTail(fragment.repeat(2)), null);
+  assert.equal(findRepeatedTail('Um, dois, três e quatro. Depois outro assunto.'), null);
+});
+
+test('Qwen 0.8B recebe geração curta e modelos maiores mantêm configurações', () => {
+  const tiny = 'Qwen3.5-0.8B-q4f16_1-MLC';
+  const big = 'Qwen3.5-4B-q4f16_1-MLC';
+  assert.equal(isCompactQwen(tiny), true);
+  assert.equal(isCompactQwen(big), false);
+  const compact = generationOptionsForModel(tiny, { temperature: 1.8 });
+  assert.equal(compact.temperature, 0.65);
+  assert.ok(compact.repetition_penalty > 1);
+  assert.ok(compact.max_tokens < 512);
+  assert.deepEqual(generationOptionsForModel(big, { temperature: 1.8 }),
+    { temperature: 1.8, max_tokens: 512 });
+  assert.match(compactQwenInstruction(), /português brasileiro/i);
+  assert.match(compactQwenInstruction(), /não souber/i);
+});
+
+test('request Qwen desativa raciocínio no WebLLM; outros modelos não recebem a flag', () => {
+  const options = generationOptionsForModel('Qwen3.5-0.8B-q4f16_1-MLC', {});
+  const qwen = buildWebLLMRequest('Qwen3.5-0.8B-q4f16_1-MLC',
+    [{ role: 'user', content: 'Olá' }], options);
+  assert.equal(qwen.extra_body.enable_thinking, false);
+  assert.equal(qwen.repetition_penalty, 1.12);
+  assert.equal(qwen.top_p, 0.9);
+  const gemma = buildWebLLMRequest('gemma-4-E2B-it-q4f16_1-MLC', [], {});
+  assert.equal(gemma.extra_body, undefined);
+});

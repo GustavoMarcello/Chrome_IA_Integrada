@@ -2,7 +2,7 @@ import {
   CreateMLCEngine, hasModelInCache, deleteModelAllInfoInCache
 } from '../vendor/webllm/index.js';
 import { findModel } from '../services/modelCatalog.js';
-import { sanitizeModelOutput, findRepeatedTail, isCompactQwen } from '../services/modelOutput.js';
+import { sanitizeModelOutput, findRepeatedTail, isCompactQwen, buildWebLLMRequest } from '../services/modelOutput.js';
 
 let engine = null;
 let loadedId = null;
@@ -47,18 +47,9 @@ self.addEventListener('message', (event) => {
     }
     if (type === 'generate') {
       if (!engine || loadedId !== modelId) throw new Error('Modelo não carregado.');
-      const isQwen = modelId.startsWith('Qwen3');
-      const stream = await engine.chat.completions.create({
-        messages,
-        stream: true,
-        temperature: options.temperature,
-        max_tokens: options.max_tokens,
-        ...(options.top_p !== undefined ? { top_p: options.top_p } : {}),
-        ...(options.repetition_penalty !== undefined
-          ? { repetition_penalty: options.repetition_penalty } : {}),
-        // O WebLLM evita geração de raciocínio com cabeçalho vazio Qwen.
-        ...(isQwen ? { extra_body: { enable_thinking: false } } : {})
-      });
+      const stream = await engine.chat.completions.create(
+        buildWebLLMRequest(modelId, messages, options)
+      );
       let raw = '';
       let lastVisible = '';
       let repetitionDetected = false;

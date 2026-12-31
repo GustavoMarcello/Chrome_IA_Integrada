@@ -1,4 +1,5 @@
 import { renderMarkdown } from '../services/markdownService.js';
+import { sanitizeModelOutput } from '../services/modelOutput.js';
 import { isChatBusy } from '../app/state.js';
 
 export function createChatView({dom,state,ai,notify,currentConversation,updateSendButton,closeSidebar,removeConversation,removeProject}) {
@@ -142,7 +143,13 @@ function renderMessages() {
       bubble.className = 'bubble';
       if (message.role === 'assistant') {
         bubble.classList.add('markdown-content');
-        bubble.replaceChildren(renderMarkdown(message.text));
+        // Conversas antigas podem conter cabeçalhos de raciocínio já gravados.
+        // O texto original continua preservado; apenas a apresentação é limpa.
+        const legacyThought = /^\s*<\/?think(?:\s|>)/i.test(message.text);
+        bubble.replaceChildren(renderMarkdown(
+          legacyThought ? sanitizeModelOutput(message.text, { streaming: showGenerating })
+            : message.text
+        ));
       } else {
         bubble.textContent = message.text;
       }
@@ -191,7 +198,10 @@ function updateStreamingMessage(message) {
 
     }
     // O Markdown é reprocessado apenas no balão ativo, sem remontar a conversa.
-    bubble.replaceChildren(renderMarkdown(message.text));
+    const legacyThought = /^\s*<\/?think(?:\s|>)/i.test(message.text);
+    bubble.replaceChildren(renderMarkdown(legacyThought
+      ? sanitizeModelOutput(message.text, { streaming: true })
+      : message.text));
   }
   const stage = dom['chat-stage'];
   if (stage.scrollHeight - stage.scrollTop - stage.clientHeight < 180) {
