@@ -72,6 +72,44 @@ test('HTTP não expõe dependências ou configurações', async () => {
   }
 });
 
+test('HTTP serve arquivos sob uma raiz simbólica sem enfraquecer o isolamento', async (t) => {
+  const backing = await mkdtemp(join(tmpdir(), 'chrome-ia-physical-'));
+  const aliasParent = await mkdtemp(join(tmpdir(), 'chrome-ia-alias-'));
+  const alias = join(aliasParent, 'public-root');
+  const port = 43723;
+  let server;
+
+  try {
+    await writeFile(join(backing, 'index.html'), '<main>Raiz válida</main>');
+    await writeFile(join(backing, 'package.json'), '{"private":true}');
+
+    try {
+      // junctions on Windows normally work without Developer Mode or admin rights.
+      await symlink(backing, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch (error) {
+      if (['EPERM', 'EACCES', 'ENOTSUP', 'ENOSYS'].includes(error.code)) {
+        t.skip('O ambiente não permite criar links simbólicos para diretórios.');
+        return;
+      }
+      throw error;
+    }
+
+    server = createStaticServer({ root: alias, port });
+    await new Promise((resolve, reject) =>
+      server.listen(port, '127.0.0.1', resolve).once('error', reject)
+    );
+
+    const ok = await send(port, '/');
+    assert.equal(ok.status, 200, 'uma raiz canônica equivalente deve ser aceita');
+    assert.match(ok.body, /Raiz válida/);
+    assert.equal((await send(port, '/package.json')).status, 404);
+  } finally {
+    if (server?.listening) await new Promise(resolve => server.close(resolve));
+    await rm(aliasParent, { recursive: true, force: true });
+    await rm(backing, { recursive: true, force: true });
+  }
+});
+
 test('HTTP bloqueia symlinks para arquivos fora da raiz', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'chrome-ia-server-'));
   const outside = await mkdtemp(join(tmpdir(), 'chrome-ia-outside-'));

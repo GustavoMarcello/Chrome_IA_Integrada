@@ -1,8 +1,14 @@
 name: Validate Chrome IA Integrada
 on:
+  # Feature branches run once via pull_request, not again via push.
   push:
-    branches: [main, feature/refactor_v1]
+    branches: [main]
   pull_request:
+    branches: [main]
+# A new commit supersedes older runs of the same PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

@@ -79,8 +79,12 @@ export function createStaticServer({ root = process.cwd(), port = 8080 } = {}) {
 
     try {
       const resolved = resolve(rootPath, '.' + asset);
-      const actual = await realpath(resolved);
-      const rel = relative(rootPath, actual);
+      // Canonicalize both paths: Windows can map the TEMP directory through a
+      // junction or an alias whose real path differs from the configured root.
+      // Comparing only the asset's real path against a non-canonical root
+      // falsely rejects legitimate files (403 instead of 200).
+      const [realRoot, actual] = await Promise.all([realpath(rootPath), realpath(resolved)]);
+      const rel = relative(realRoot, actual);
       if (rel.startsWith('..' + sep) || rel === '..' || rel.startsWith(sep)) {
         return respond(res, 403, 'Acesso negado');
       }
