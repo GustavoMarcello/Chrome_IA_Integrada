@@ -248,3 +248,27 @@ test('histórico longo é limitado na inferência, mas não na memória salva', 
   assert.ok(prompt.slice(1, -1).every((message) => message.content.length <= 1300));
   assert.equal(priorMessages[0].text, 'Very long response: ' + 'x'.repeat(3500));
 });
+
+
+test('mensagem curta ambígua pode herdar idioma da conversa, sem forçar pt', async () => {
+  const worker = {
+    onmessage: null,
+    postMessage(req) {
+      if (req.type === 'generate') {
+        queueMicrotask(() => this.onmessage({
+          data: { id: req.id, kind: 'result', value: 'Blue is a color.' }
+        }));
+      }
+    },
+    terminate() {}
+  };
+  const service = new WebLLMService({ workerFactory: () => worker });
+  service.setModel(MODEL);
+  const response = await service.generate({
+    conversationLanguage: 'en',
+    userMessage: { text: 'blue' }, priorMessages: [],
+    settings: { temperature: 0.7 },
+    modelPreparation: Promise.resolve(), onToken: () => {}, onStatus: () => {}
+  });
+  assert.equal(response.detectedLanguage, 'en');
+});
