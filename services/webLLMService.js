@@ -1,9 +1,10 @@
 import { findModel } from './modelCatalog.js';
-import { buildSystemInstruction } from './promptBuilder.js';
-import { sanitizeModelOutput, isCompactQwen, compactQwenInstruction, generationOptionsForModel } from './modelOutput.js';
+import { LanguageService } from './languageService.js';
+import { sanitizeModelOutput, isCompactQwen, compactQwenInstruction, generationOptionsForModel, webLLMInstruction } from './modelOutput.js';
 
 export class WebLLMService {
-  constructor({ workerFactory } = {}) {
+  constructor({ workerFactory, languageService = new LanguageService() } = {}) {
+    this.languages = languageService;
     this.workerFactory = workerFactory || (() => new Worker(
       new URL('../workers/webllmWorker.js', import.meta.url), { type: 'module' }
     ));
@@ -128,25 +129,32 @@ export class WebLLMService {
     if (userMessage.images?.length) {
       throw new Error('Este modelo aceita somente texto. Selecione Gemini Nano para enviar imagens.');
     }
+    const original = userMessage.text.trim();
+    const previousLanguage = [...priorMessages].reverse().find(
+      (item) => item.role === 'user' && item.language
+    )?.language;
+    // A detecção inicia enquanto o carregamento previamente solicitado prossegue.
+    const detectedLanguage = await this.languages.detect(original, {
+      previousLanguage: previousLanguage || null
+    });
+    if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
     await modelPreparation;
     if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
-    const original = userMessage.text.trim();
+
     const compact = isCompactQwen(this.modelId);
     const messages = [
       { role: 'system', content: compact
-        ? compactQwenInstruction()
-        : buildSystemInstruction({
-          language: 'Português brasileiro', answerLength: settings.answerLength || 'short'
-        })
+        ? compactQwenInstruction(detectedLanguage)
+        : webLLMInstruction(detectedLanguage, settings.answerLength)
       },
       ...priorMessages.filter((item) =>
         (item.role === 'user' || item.role === 'assistant') &&
         typeof item.text === 'string' && item.text.trim()
-      ).slice(compact ? -4 : -12).map((item) => ({
+      ).slice(compact ? -4 : -8).map((item) => ({
         role: item.role,
         content: (item.role === 'assistant'
           ? sanitizeModelOutput(item.text)
-          : item.text).slice(0, compact ? 900 : 2400)
+          : item.text).slice(0, compact ? 900 : 1300)
       })),
       { role: 'user', content: original }
     ];
@@ -171,8 +179,8 @@ export class WebLLMService {
     );
     if (lastVisible !== text) onToken(text);
     return {
-      text, modelText: text, modelLanguage: 'pt',
-      detectedLanguage: 'pt', samplingApplied: 'numeric',
+      text, modelText: text, modelLanguage: detectedLanguage,
+      detectedLanguage, samplingApplied: 'numeric',
       repetitionDetected: Boolean(result?.repetitionDetected)
     };
   }

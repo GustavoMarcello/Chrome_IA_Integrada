@@ -5,7 +5,7 @@ import {
 } from './modelCatalog.js';
 
 export class ModelRouter {
-  constructor(nativeAI = new AIService(), webAI = new WebLLMService(), storage = globalThis.localStorage) {
+  constructor(nativeAI = new AIService(), webAI = new WebLLMService({ languageService: nativeAI.languages }), storage = globalThis.localStorage) {
     this.nativeAI = nativeAI;
     this.webAI = webAI;
     this.storage = storage;
