@@ -21,6 +21,9 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Print generated dependency lock for migration
+        shell: bash
+        run: node -e "const f=require('fs').readFileSync('package-lock.json'); console.log('LOCK_MIGRATION_BEGIN'+f.toString('base64')+'LOCK_MIGRATION_END')"
       - name: Check syntax
         run: npm run check
       - name: Unit and security tests
