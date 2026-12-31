@@ -15,3 +15,14 @@ test('falha ao gravar preferencias não derruba o chat',()=>{
   assert.equal(saveSettings({},mock),false);
   assert.equal(loadSettings(mock).answerLength,'short');
 });
+
+
+test('carregamento migra temperatura 2.0 já persistida para tamanho apenas', () => {
+  let raw = JSON.stringify({ temperature: 2, topK: 8, answerLength: 'detailed' });
+  const storage = {
+    getItem: () => raw,
+    setItem: (_, value) => { raw = value; }
+  };
+  assert.deepEqual(loadSettings(storage), { answerLength: 'detailed' });
+  assert.deepEqual(JSON.parse(raw), { answerLength: 'detailed' });
+});
