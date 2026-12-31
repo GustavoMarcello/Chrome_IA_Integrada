@@ -23,15 +23,30 @@ const EN_MARKERS = new Set([
   'with','give','me','some','joke','question','answer','simple','hi','hey',
   'difference','between','generate','create','programming'
 ]);
+const FR_MARKERS = new Set([
+  'bonjour','merci','pourquoi','comment','pouvez','vous','expliquer','expliquez',
+  'ecrivez','francais','voudrais','quelle','quelles','quoi'
+]);
+const DE_MARKERS = new Set([
+  'hallo','danke','bitte','warum','kannst','erklare','erklaere','beschreibung',
+  'deutsch','welche','welcher','welches','guten','morgen','ich','mochte'
+]);
+const IT_MARKERS = new Set([
+  'ciao','grazie','perche','spiegami','scrivi','italiano','vorrei','puoi',
+  'buongiorno','quale','quali','descrivi','questo'
+]);
 export function languageHint(text) {
   const raw = String(text || '').toLowerCase();
   const normalized = raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const words = normalized.match(/[a-z]+/g) || [];
-  const counts = { pt: 0, es: 0, en: 0 };
+  const counts = { pt: 0, es: 0, en: 0, fr: 0, de: 0, it: 0 };
   for(const word of words) {
     if (PT_MARKERS.has(word)) counts.pt++;
     if (ES_MARKERS.has(word)) counts.es++;
     if (EN_MARKERS.has(word)) counts.en++;
+    if (FR_MARKERS.has(word)) counts.fr++;
+    if (DE_MARKERS.has(word)) counts.de++;
+    if (IT_MARKERS.has(word)) counts.it++;
   }
   if (/\baño\b/i.test(raw)) counts.es += 3;
   if (/\b(sou homem|virada de ano|preciso encontrar|fim de ano)\b/i.test(normalized)) counts.pt += 3;
@@ -41,6 +56,9 @@ export function languageHint(text) {
   if (/^(?:hi|hello|hey|thanks|thank you)[!.? ]*$/i.test(raw.trim())) counts.en += 2;
   if (/^(?:oi|ola|obrigad[oa])[!.? ]*$/i.test(normalized.trim())) counts.pt += 2;
   if (/^(?:hola|gracias)[!.? ]*$/i.test(normalized.trim())) counts.es += 2;
+  if (/^(?:bonjour|merci|salut)[!.? ]*$/i.test(normalized.trim())) counts.fr += 3;
+  if (/^(?:hallo|danke|guten morgen)[!.? ]*$/i.test(normalized.trim())) counts.de += 3;
+  if (/^(?:ciao|grazie|buongiorno)[!.? ]*$/i.test(normalized.trim())) counts.it += 3;
   if (/[ãõç]/i.test(raw)) counts.pt += 2;
   if (/\b(?:qué|cómo|estás|también|señor)\b/i.test(raw)) counts.es += 2;
   const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);

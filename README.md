@@ -264,7 +264,7 @@ O código atual roda somente com os módulos nativos do Node.js; `npm ci` contin
 ### Qualidade das respostas e prevenção de repetições
 
 - Para os modelos Qwen, a aplicação envia `extra_body.enable_thinking = false` ao WebLLM. Mesmo quando um modelo devolve `<think>...</think>`, a aplicação remove esse conteúdo **durante o streaming e antes do salvamento**, sem exibir fragmentos parciais.
-- O Qwen3.5 0.8B utiliza um prompt **curto, em português brasileiro**, histórico reduzido, limite de tokens específico, `repetition_penalty` e temperatura ajustada para 0,2–0,65. São medidas para melhorar a estabilidade, não uma garantia de precisão factual.
+- O Qwen3.5 0.8B utiliza um prompt **curto, no idioma detectado da pergunta**, histórico reduzido, limite de tokens específico, `repetition_penalty` e temperatura ajustada para 0,2–0,65. São medidas para melhorar a estabilidade, não uma garantia de precisão factual.
 - Se houver três repetições consecutivas de um mesmo trecho longo, o streaming do 0.8B interrompe a geração e sinaliza a resposta como parcial.
 - **Limitação:** modelos pequenos ainda podem inventar informações. Para perguntas técnicas, detalhadas ou factuais, prefira o Qwen3.5 2B ou 4B e confira informações críticas em fontes confiáveis.
 
@@ -273,3 +273,10 @@ O código atual roda somente com os módulos nativos do Node.js; `npm ci` contin
 2. Faça uma segunda pergunta em português na mesma conversa, confira se não há repetições e se não aparecem tags de raciocínio.
 3. Repita com **Qwen3.5 2B** para comparar clareza. Desligue a internet e repita os testes com modelos já baixados.
 4. Confira se uma resposta interrompida por repetição mostra o aviso e não é reutilizada como resposta completa no histórico.
+
+### Idioma automático e desempenho
+
+- Cada pergunta ao WebLLM é identificada individualmente, inclusive quando o usuário alterna português, inglês, espanhol ou outro idioma entre turnos. Para idiomas de escrita não latina (por exemplo japonês, chinês e coreano), o sistema usa pistas do alfabeto; em outros casos utiliza as pistas locais e, quando disponível, o Language Detector do Chrome.
+- Os modelos WebGPU respondem diretamente no idioma detectado, sem traduzir a entrada e a saída. O idioma fica associado ao turno no histórico local. Mensagens curtas e ambíguas podem manter o idioma anterior; o usuário pode especificar o idioma quando necessário.
+- Para diminuir latência de *prefill*, o contexto enviado aos modelos WebLLM foi reduzido e o prompt de sistema ficou mais curto. O Web Worker agora filtra tags e acumula deltas incrementalmente, agrupando mensagens de streaming; a interface renderiza Markdown em intervalos controlados e evita reconstruir o conteúdo quando ele não mudou.
+- Esses ajustes reduzem trabalho no JavaScript e a sensação de travamento, mas a velocidade real de geração de tokens continua dependendo da GPU, da RAM, do modelo selecionado e do tamanho da pergunta e do histórico.

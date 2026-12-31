@@ -159,7 +159,7 @@ export class WebLLMService {
       { role: 'user', content: original }
     ];
     const options = generationOptionsForModel(this.modelId, settings);
-    onStatus(compact ? 'Gerando em português com proteção contra repetições…'
+    onStatus(compact ? 'Gerando resposta local com proteção contra repetições…'
       : 'Gerando resposta local no WebGPU…');
     let lastVisible = '';
     const result = await this.request('generate', {
