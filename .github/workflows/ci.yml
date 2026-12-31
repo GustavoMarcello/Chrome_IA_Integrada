@@ -19,11 +19,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Print generated dependency lock for migration
-        shell: bash
-        run: node -e "const f=require('fs').readFileSync('package-lock.json'); console.log('LOCK_MIGRATION_BEGIN'+f.toString('base64')+'LOCK_MIGRATION_END')"
+        run: npm ci
       - name: Check syntax
         run: npm run check
       - name: Unit and security tests
@@ -54,8 +52,9 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+          cache: npm
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci
       - name: Check syntax
         run: npm run check
       - name: Unit and security tests on Windows
