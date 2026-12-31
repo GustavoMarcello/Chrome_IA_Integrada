@@ -2,7 +2,7 @@ import {
   CreateMLCEngine, hasModelInCache, deleteModelAllInfoInCache
 } from '../vendor/webllm/index.js';
 import { findModel } from '../services/modelCatalog.js';
-import { sanitizeModelOutput, findRepeatedTail, isCompactQwen, buildWebLLMRequest } from '../services/modelOutput.js';
+import { ThoughtStreamFilter, findRepeatedTail, isCompactQwen, buildWebLLMRequest } from '../services/modelOutput.js';
 
 let engine = null;
 let loadedId = null;
@@ -50,30 +50,45 @@ self.addEventListener('message', (event) => {
       const stream = await engine.chat.completions.create(
         buildWebLLMRequest(modelId, messages, options)
       );
-      let raw = '';
-      let lastVisible = '';
+      // A execução ocorre no worker. Em vez de reenviar/reprocessar a
+      // resposta inteira a cada token, acumulamos deltas e publicamos
+      // no máximo ~12 atualizações por segundo para liberar a UI.
+      const filter = new ThoughtStreamFilter();
+      const compact = isCompactQwen(modelId);
+      let lastPublished = '';
+      let lastPublishedAt = 0;
+      let nextRepetitionCheck = 64;
       let repetitionDetected = false;
+      let finalText = '';
       for await (const chunk of stream) {
         const delta = chunk.choices?.[0]?.delta?.content;
         if (typeof delta !== 'string' || !delta) continue;
-        raw += delta;
-        let visible = sanitizeModelOutput(raw, { streaming: true });
-        const repetition = isCompactQwen(modelId) ? findRepeatedTail(visible) : null;
-        if (repetition) {
-          visible = visible.slice(0, repetition.cutAt).trimEnd();
-          repetitionDetected = true;
+        filter.push(delta);
+
+        // Verificar ciclos em blocos, não em cada token gerado.
+        if (compact && filter.visible.length >= nextRepetitionCheck) {
+          const current = filter.snapshot();
+          const repetition = findRepeatedTail(current);
+          nextRepetitionCheck = filter.visible.length + 48;
+          if (repetition) {
+            finalText = current.slice(0, repetition.cutAt).trimEnd();
+            repetitionDetected = true;
+            await engine.interruptGenerate();
+            break;
+          }
         }
-        if (visible !== lastVisible) {
-          lastVisible = visible;
-          send(id, 'token', { value: visible });
-        }
-        if (repetitionDetected) {
-          await engine.interruptGenerate();
-          break;
+        const now = performance.now();
+        if (now - lastPublishedAt >= 85) {
+          const current = filter.snapshot();
+          if (current !== lastPublished) {
+            lastPublished = current;
+            lastPublishedAt = now;
+            send(id, 'token', { value: current });
+          }
         }
       }
-      const finalText = repetitionDetected ? lastVisible : sanitizeModelOutput(raw);
-      if (finalText !== lastVisible) send(id, 'token', { value: finalText });
+      if (!repetitionDetected) finalText = filter.finish();
+      if (finalText !== lastPublished) send(id, 'token', { value: finalText });
       send(id, 'result', { value: { text: finalText, repetitionDetected } });
       return;
     }
