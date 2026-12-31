@@ -48,9 +48,20 @@
         </div>
         <div class="topbar-actions">
           <span id="model-status" class="model-status" role="status">Iniciando…</span>
+          <button id="models-toggle" class="subtle-button models-toggle" type="button" aria-expanded="false" aria-controls="models-panel">◈ Modelos</button>
           <button id="settings-toggle" class="subtle-button settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel">⚙ Parâmetros</button>
         </div>
       </header>
+
+      <section id="models-panel" class="models-panel" hidden aria-label="Gerenciar modelos locais">
+        <div class="models-heading">
+          <div><strong>Gerenciar modelos</strong><p>Baixe uma vez para usar offline neste navegador.</p></div>
+          <button id="models-close" type="button" class="icon-button" aria-label="Fechar modelos">✕</button>
+        </div>
+        <div id="models-list" class="models-list"></div>
+        <p id="models-progress" class="models-progress" role="status" aria-live="polite"></p>
+        <small>Modelos WebGPU processam texto localmente. Para analisar imagens, use Gemini Nano. Os pesos são mantidos pelo cache do navegador e podem ser removidos pelo Chrome.</small>
+      </section>
 
       <section id="settings-panel" class="settings-panel" hidden aria-label="Parâmetros da IA">
         <div class="settings-title"><strong>Configurações do modelo</strong><span id="parameter-mode" class="small-muted"></span></div>

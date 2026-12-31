@@ -1,4 +1,6 @@
 import { AIService } from './services/aiService.js';
+import { ModelRouter } from './services/modelRouter.js';
+import { createModelsPanel } from './app/modelsPanel.js';
 import { LanguageService } from './services/languageService.js';
 import { StorageService } from './services/storageService.js';
 import { createChatView } from './ui/chatView.js';
@@ -12,7 +14,8 @@ const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
   'close-sidebar', 'open-sidebar', 'export-backup', 'current-project-label', 'model-status',
-  'settings-toggle', 'settings-panel', 'parameter-mode', 'answer-length', 'temperature', 'temperature-value',
+  'settings-toggle', 'settings-panel', 'models-toggle', 'models-panel', 'models-close', 'models-list', 'models-progress',
+  'parameter-mode', 'answer-length', 'temperature', 'temperature-value',
   'parameter-notice', 'settings-change-hint', 'chat-stage', 'welcome-view', 'messages',
   'notice', 'chat-form', 'image-tray', 'prompt', 'send-button', 'stop-button',
   'confirm-dialog', 'confirm-title', 'confirm-description', 'project-dialog', 'project-form',
@@ -21,7 +24,7 @@ const dom = Object.fromEntries([
 
 const storage = new StorageService();
 const languages = new LanguageService();
-const ai = new AIService(languages);
+const ai = new ModelRouter(new AIService(languages));
 const state = createAppState();
 
 function generateId() { return crypto.randomUUID(); }
@@ -95,10 +98,12 @@ function updateSettingsUI() {
   dom.temperature.value = state.settings.temperature;
   dom['temperature-value'].value = state.settings.temperature;
   const numeric = Boolean(state.capabilities?.numeric);
-  dom['parameter-mode'].textContent = numeric ? 'Extensão • Temperature numérica' : 'Web • criatividade aproximada';
+  dom['parameter-mode'].textContent = ai.requiresLanguageTools()
+    ? (numeric ? 'Extensão • Temperature numérica' : 'Chrome • criatividade aproximada')
+    : 'WebGPU • Temperature numérica';
   dom['parameter-notice'].textContent = numeric
     ? 'A Temperature será aplicada à próxima resposta. Os demais parâmetros são gerenciados pelo modelo.'
-    : 'A página web usa o nível de criatividade mais próximo de Temperature quando disponível. As alterações valem para a próxima resposta.';
+    : 'A Prompt API do Chrome usa o nível de criatividade mais próximo quando disponível. As alterações valem para a próxima resposta.';
 }
 function initializeEvents() {
   dom['new-chat'].addEventListener('click', createNewChat);
@@ -111,6 +116,10 @@ function initializeEvents() {
     changeHint: dom['settings-change-hint'],
     doc: document,
     isGenerating: () => state.generating
+  });
+  createModelsPanel({
+    dom, state, ai, notify, updateStatus, updateSendButton, updateSettingsUI,
+    closeSettings: () => settingsPanel.setOpen(false)
   });
 
   function changeSetting(key, value) {
@@ -220,8 +229,13 @@ async function main() {
   state.capabilities = result.ready ? await ai.getParameterCapabilities() : { numeric: false };
   updateSettingsUI();
   updateStatus(result.text, result.ready);
-  if (result.ready && result.availability !== 'available') {
+  if (ai.requiresLanguageTools() && result.ready && result.availability !== 'available') {
     notify('Primeiro uso: o Chrome precisa baixar o modelo local. Depois de instalado, normalmente não será necessário repetir o download (exceto após atualizações ou remoção dos dados).', 0);
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch((error) => {
+      console.warn('Cache offline da interface indisponível:', error);
+    });
   }
   document.documentElement.dataset.chatAppInitialized = 'true';
 }

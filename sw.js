@@ -25,7 +25,15 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith((async () => {
     const cached = await caches.match(event.request);
-    if (cached) return cached;
-    return fetch(event.request);
+    try {
+      const response = await fetch(event.request);
+      if (response.ok && cached) {
+        const cache = await caches.open(SHELL_CACHE);
+        await cache.put(event.request, response.clone());
+      }
+      return response;
+    } catch {
+      return cached || Response.error();
+    }
   })());
 });

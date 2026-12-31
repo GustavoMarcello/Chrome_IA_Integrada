@@ -5,10 +5,16 @@
   "type": "module",
   "description": "Interface local de chat com Prompt API do Chrome, projetos e histórico persistente.",
   "scripts": {
-    "start": "node scripts/start.mjs",
+    "start": "npm run build:vendor && node scripts/start.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node scripts/check-syntax.mjs"
+    "check": "node scripts/check-syntax.mjs",
+    "build:vendor": "node scripts/build-vendor.mjs"
   },
   "license": "MIT",
-  "devDependencies": {}
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "@mlc-ai/web-llm": "0.2.89"
+  }
 }

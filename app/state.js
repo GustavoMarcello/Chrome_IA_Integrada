@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
 export function createAppState() {
   return {
     projects: [], conversations: [], currentConversationId: null,
+    modelLoading: false,
     currentProjectId: null, pendingImages: [], generating: false, submitting: false,
     activeConversationId: null, activeMessageId: null,
     abortController: null, capabilities: null,
@@ -25,5 +26,5 @@ export function normalizeSettings(input) {
 
 /** Busy from the first persistent write until the generation is finalized. */
 export function isChatBusy(state) {
-  return Boolean(state.submitting || state.generating);
+  return Boolean(state.submitting || state.generating || state.modelLoading);
 }

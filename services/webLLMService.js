@@ -15,7 +15,7 @@ export class WebLLMService {
 
   setModel(id) {
     if (id && !findModel(id)) throw new TypeError('Modelo desconhecido.');
-    if (this.modelId !== id) this.abort();
+    if (this.modelId !== id && this.loadedId !== id) this.abort();
     this.modelId = id;
   }
 
@@ -66,13 +66,13 @@ export class WebLLMService {
     // Cada request WebLLM recebe o contexto explícito; não há sessão viva.
   }
 
-  async hasWebGPU() {
+  async hasWebGPU(modelId = this.modelId) {
     if (!globalThis.isSecureContext || !globalThis.navigator?.gpu) {
       return { ready: false, message: 'Este navegador não oferece WebGPU em contexto seguro.' };
     }
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) return { ready: false, message: 'Nenhuma GPU compatível com WebGPU foi encontrada.' };
-    const model = findModel(this.modelId);
+    const model = findModel(modelId);
     if (model?.requiresF16 && !adapter.features.has('shader-f16')) {
       return { ready: false, message: 'Esta GPU não oferece shader-f16. Selecione o Qwen 2B compatível.' };
     }

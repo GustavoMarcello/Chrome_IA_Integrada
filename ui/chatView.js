@@ -241,6 +241,9 @@ function releasePendingObjectUrls() {
 }
 
 function addImage(file) {
+  if (!ai.supportsImages()) {
+    return notify('Este modelo aceita somente texto. Selecione Gemini Nano em Modelos para analisar imagens.', 6500);
+  }
   const allowedTypes = new Set(['image/png','image/jpeg','image/webp']);
   if (!allowedTypes.has(file.type)) {
     return notify('Use imagens PNG, JPEG ou WebP. SVG não é permitido.', 6000);

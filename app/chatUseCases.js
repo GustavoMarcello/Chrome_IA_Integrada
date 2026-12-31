@@ -34,7 +34,7 @@ async function submitChat() {
   const settings = { ...state.settings };
   // Esta chamada ocorre diretamente a partir do gesto de envio, antes de awaits.
   const modelPreparation = ai.prepareModel((message) => updateStatus(message));
-  languages.preparePortuguesePair(text, (message) => updateStatus(message));
+  if (ai.requiresLanguageTools()) languages.preparePortuguesePair(text, (message) => updateStatus(message));
   const existingConversation = currentConversation();
   const chat = existingConversation || makeConversation();
   const oldTitle = chat.title;
