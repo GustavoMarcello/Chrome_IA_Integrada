@@ -148,3 +148,103 @@ test('0.8B limita histórico e configura o sampling para português', async () =
   assert.equal(result.repetitionDetected, true);
   assert.equal(result.text, 'Certo.');
 });
+
+
+test('WebLLM acompanha cada pergunta, alternando inglês, português e espanhol', async () => {
+  const requests = [];
+  const worker = {
+    onmessage: null,
+    postMessage(req) {
+      if (req.type !== 'generate') return;
+      requests.push(req);
+      queueMicrotask(() => this.onmessage({
+        data: { id: req.id, kind: 'result', value: { text: 'Resposta', repetitionDetected: false } }
+      }));
+    },
+    terminate() {}
+  };
+  const service = new WebLLMService({ workerFactory: () => worker });
+  service.setModel(MODEL);
+  const settings = { temperature: 0.7, answerLength: 'short' };
+  const ask = (text, priorMessages = []) => service.generate({
+    userMessage: { text }, priorMessages, settings,
+    signal: new AbortController().signal,
+    modelPreparation: Promise.resolve(), onToken: () => {}, onStatus: () => {}
+  });
+
+  const english = await ask('What is machine learning?', [{
+    role: 'user', text: 'Qual é a sua função?', language: 'pt'
+  }]);
+  assert.equal(english.detectedLanguage, 'en');
+  assert.equal(english.modelLanguage, 'en');
+  assert.match(requests[0].messages[0].content, /Respond in English/);
+
+  const portuguese = await ask('Qual é a capital do Brasil?', [{
+    role: 'user', text: 'What is machine learning?', language: 'en'
+  }]);
+  assert.equal(portuguese.detectedLanguage, 'pt');
+  assert.match(requests[1].messages[0].content, /Respond in Brazilian Portuguese/);
+
+  const spanish = await ask('Hola, quiero aprender programación.', [{
+    role: 'user', text: 'Qual é a capital do Brasil?', language: 'pt'
+  }]);
+  assert.equal(spanish.detectedLanguage, 'es');
+  assert.match(requests[2].messages[0].content, /Respond in Spanish/);
+});
+
+test('Qwen 0.8B não força português ao receber uma pergunta em inglês', async () => {
+  const requests = [];
+  const worker = {
+    onmessage: null,
+    postMessage(req) {
+      if (req.type !== 'generate') return;
+      requests.push(req);
+      queueMicrotask(() => this.onmessage({
+        data: { id: req.id, kind: 'result', value: { text: 'Hello!', repetitionDetected: false } }
+      }));
+    },
+    terminate() {}
+  };
+  const service = new WebLLMService({ workerFactory: () => worker });
+  service.setModel('Qwen3.5-0.8B-q4f16_1-MLC');
+  const response = await service.generate({
+    userMessage: { text: 'Tell me a joke in English' },
+    priorMessages: [], settings: { temperature: 0.9 },
+    modelPreparation: Promise.resolve(), onToken: () => {}, onStatus: () => {}
+  });
+  assert.equal(response.detectedLanguage, 'en');
+  assert.match(requests[0].messages[0].content, /Respond in English/);
+  assert.ok(requests[0].messages[0].content.length < 500);
+  assert.equal(requests[0].options.temperature, 0.65);
+});
+
+test('histórico longo é limitado na inferência, mas não na memória salva', async () => {
+  const sent = [];
+  const worker = {
+    onmessage: null,
+    postMessage(req) {
+      if (req.type === 'generate') {
+        sent.push(req);
+        queueMicrotask(() => this.onmessage({
+          data: { id: req.id, kind: 'result', value: 'OK' }
+        }));
+      }
+    },
+    terminate() {}
+  };
+  const service = new WebLLMService({ workerFactory: () => worker });
+  service.setModel(MODEL);
+  const priorMessages = Array.from({ length: 24 }, (_, i) => ({
+    role: i % 2 ? 'assistant' : 'user',
+    text: 'Very long response: ' + 'x'.repeat(3500)
+  }));
+  await service.generate({
+    userMessage: { text: 'What is a language model?' },
+    priorMessages, settings: { temperature: 0.4 },
+    modelPreparation: Promise.resolve(), onToken: () => {}, onStatus: () => {}
+  });
+  const prompt = sent[0].messages;
+  assert.equal(prompt.length, 10);
+  assert.ok(prompt.slice(1, -1).every((message) => message.content.length <= 1300));
+  assert.equal(priorMessages[0].text, 'Very long response: ' + 'x'.repeat(3500));
+});

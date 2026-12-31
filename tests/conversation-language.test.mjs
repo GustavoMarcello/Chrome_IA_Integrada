@@ -169,3 +169,25 @@ test('histórico com tradução antiga indisponível não bloqueia conversa atua
     globalThis.LanguageModel.create = originalCreate;
   } finally { mock.restore(); }
 });
+
+
+test('WebLLM reconhece mudança de idioma sem LanguageDetector instalado', async () => {
+  const prior = globalThis.LanguageDetector;
+  delete globalThis.LanguageDetector;
+  try {
+    const service = new LanguageService();
+    assert.equal(await service.detect('What is the difference between AI and ML?', { previousLanguage: 'pt' }), 'en');
+    assert.equal(await service.detect('Tell me a joke', { previousLanguage: 'pt' }), 'en');
+    assert.equal(await service.detect('Hi!', { previousLanguage: 'pt' }), 'en');
+    assert.equal(await service.detect('Qual é a capital do Brasil?', { previousLanguage: 'en' }), 'pt');
+    assert.equal(await service.detect('Olá!', { previousLanguage: 'en' }), 'pt');
+    assert.equal(await service.detect('Hola!', { previousLanguage: 'pt' }), 'es');
+    assert.equal(await service.detect('Bonjour!', { previousLanguage: 'pt' }), 'fr');
+    assert.equal(await service.detect('Hallo!', { previousLanguage: 'pt' }), 'de');
+    assert.equal(await service.detect('Ciao!', { previousLanguage: 'pt' }), 'it');
+    assert.equal(await service.detect('こんにちは、元気ですか？', { previousLanguage: 'pt' }), 'ja');
+  } finally {
+    if (prior === undefined) delete globalThis.LanguageDetector;
+    else globalThis.LanguageDetector = prior;
+  }
+});
