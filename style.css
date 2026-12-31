@@ -325,3 +325,8 @@ button:disabled { opacity: .48; cursor: not-allowed; }
 .model-download-controls { display: flex; gap: 10px; align-items: center; margin: 9px 0; }
 .model-download-controls progress { flex: 1; min-width: 0; height: 11px; accent-color: #9baff0; }
 .model-download-controls button { border: 1px solid #766570; background: #3a303b; color: #ffd9dd; border-radius: 7px; padding: 7px 10px; font-size: 12px; }
+
+/* Alinhamento de Markdown por classes: CSP continua bloqueando CSS inline. */
+.markdown-content .table-scroll .align-left { text-align: left; }
+.markdown-content .table-scroll .align-center { text-align: center; }
+.markdown-content .table-scroll .align-right { text-align: right; }

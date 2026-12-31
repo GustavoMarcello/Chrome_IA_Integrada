@@ -286,7 +286,7 @@ export function renderMarkdown(source, doc = document) {
         const headerRow = doc.createElement('tr');
         for (const [i, value] of block.headers.entries()) {
           const th = doc.createElement('th');
-          th.style.textAlign = block.align[i];
+          th.className = 'align-' + block.align[i];
           renderInline(th, parseInlineTokens(value), doc);
           headerRow.appendChild(th);
         }
@@ -297,7 +297,7 @@ export function renderMarkdown(source, doc = document) {
           const row = doc.createElement('tr');
           for (const [i, value] of cells.entries()) {
             const td = doc.createElement('td');
-            td.style.textAlign = block.align[i];
+            td.className = 'align-' + block.align[i];
             renderInline(td, parseInlineTokens(value), doc);
             row.appendChild(td);
           }

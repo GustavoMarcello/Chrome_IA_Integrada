@@ -76,6 +76,10 @@ test('renderiza tabela real pelo DOM sem interpretar HTML arbitrário', () => {
   assert.equal(outer.children[0].tag, 'table');
   assert.equal(outer.children[0].children[0].tag, 'thead');
   assert.equal(outer.children[0].children[1].tag, 'tbody');
+  const header = outer.children[0].children[0].children[0];
+  assert.equal(header.children[0].attributes.className, 'align-left');
+  assert.equal(header.children[1].attributes.className, 'align-left');
+  assert.equal(header.children[0].style.textAlign, undefined, 'CSP proíbe estilos inline');
   assert.ok(!JSON.stringify(doc).includes('"tag":"img"'));
   assert.ok(JSON.stringify(doc).includes('onerror=alert(1)'));
 });

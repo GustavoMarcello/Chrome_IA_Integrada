@@ -65,6 +65,10 @@ test('HTTP não expõe dependências ou configurações', async () => {
     assert.match(ok.headers['content-security-policy'], /script-src 'self' 'wasm-unsafe-eval'/);
     assert.doesNotMatch(ok.headers['content-security-policy'], /(?:^| )'unsafe-eval'/);
     assert.equal(ok.headers['x-content-type-options'], 'nosniff');
+    assert.equal(ok.headers['cross-origin-opener-policy'], 'same-origin');
+    assert.equal(ok.headers['cross-origin-resource-policy'], 'same-origin');
+    assert.match(ok.headers['permissions-policy'], /camera=\(\), microphone=\(\)/);
+    assert.doesNotMatch(ok.headers['content-security-policy'], /'unsafe-inline'/);
     assert.equal((await send(port, '/package.json')).status, 404);
     assert.equal((await send(port, '/index.html', 'attacker.example:43721')).status, 403);
     assert.equal((await send(port, '/services/public.js')).status, 200);

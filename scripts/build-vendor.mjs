@@ -8,7 +8,7 @@ await build({
   outfile: 'vendor/webllm/index.js',
   bundle: true, format: 'esm', platform: 'browser',
   target: ['es2022'], minify: true,
-  legalComments: 'none'
+  legalComments: 'eof'
 });
 
 const assets = ['/','/index.html','/index.js','/style.css','/scripts/boot-check.js',
