@@ -2,9 +2,29 @@
 
 **Converse com uma IA diretamente no Google Chrome, com histórico local e sem precisar de chave de API.** 🤖
 
-O **Chrome IA Integrada** é um projeto educacional que usa a [Prompt API do Chrome](https://developer.chrome.com/docs/ai/prompt-api) e o modelo local **Gemini Nano**. A interface funciona como um chat: você faz perguntas, continua conversas, organiza projetos e pode usar a IA **sem internet depois de instalar e baixar os modelos necessários**.
+O **Chrome IA Integrada** é um projeto educacional que oferece a [Prompt API do Chrome](https://developer.chrome.com/docs/ai/prompt-api) com **Gemini Nano**, além de modelos independentes executados no navegador por **WebGPU + WebLLM**. A interface funciona como um chat: você faz perguntas, continua conversas, organiza projetos e pode usar a IA **sem internet depois de instalar e baixar os modelos necessários**.
 
 > **Quer testar?** Instale Git, Node.js e Google Chrome, habilite a Prompt API e siga os comandos em [Instalação e execução](#-instalação-e-execução).
+
+## 🧠 Modelos alternativos no WebGPU
+
+Na área **◈ Modelos**, escolha **Gemini Nano (Chrome)** ou baixe modelos de texto independentes usando [WebLLM](https://webllm.mlc.ai/). O catálogo inicial é:
+
+| Modelo | VRAM estimada | Finalidade |
+|---|---:|---|
+| Qwen3.5 0.8B | 1,6 GB | Respostas rápidas |
+| **Qwen3.5 2B** | **2,2 GB** | Equilíbrio entre qualidade e velocidade |
+| Qwen3.5 4B | 3,8 GB | Respostas mais elaboradas |
+| Gemma 4 E2B | 3,3 GB | Alternativa Google |
+| Qwen3.5 2B compatível | 2,5 GB | GPUs sem shader-f16 |
+
+Os modelos WebGPU rodam em **Web Worker no próprio navegador**. O primeiro uso exige conexão para baixar pesos, biblioteca de inferência e dados do modelo. Depois de instalar, a aplicação reutiliza o cache persistente e **não exige acesso à internet para gerar texto**. O primeiro carregamento do modelo pode demorar, e a velocidade depende da GPU e da memória disponíveis.
+
+**Limitações importantes:** o catálogo WebGPU desta versão gera apenas texto. Para imagens, selecione **Gemini Nano**, caso a Prompt API multimodal esteja disponível no seu Chrome. Não há troca automática para um modelo de visão. A quantidade de VRAM exibida é uma estimativa, não uma medição de hardware. Uma GPU com WebGPU pode não ter memória suficiente para um modelo grande. O navegador pode remover pesos do cache após limpezas de dados, pressão de armazenamento ou troca de origem/porta; nesse caso, é necessário novo download.
+
+**Instalação offline:** na primeira execução conectada à internet, abra o programa, aguarde o cache da interface ser preparado e conclua o download do modelo desejado. O código do WebLLM é compilado localmente durante o \`npm start\`, sem carregar JavaScript de CDN em tempo de execução. Em utilizações futuras, mantenha a mesma origem \`http://localhost:8080\` e inicie o servidor com \`npm start\` (não precisa de internet, desde que as dependências já estejam instaladas). Há também um service worker para abrir a interface offline a partir do cache, sujeito à política de armazenamento do navegador.
+
+**Privacidade:** as mensagens não são enviadas a uma API de inferência. O download inicial utiliza servidores públicos de distribuição de pesos do WebLLM; as conversas permanecem no navegador. Excluir um modelo remove o cache dos arquivos desse modelo, mas não apaga o histórico de conversas.
 
 ## 🧭 O que você consegue fazer?
 
@@ -79,10 +99,10 @@ cd Chrome_IA_Integrada
 **3 — Instale as dependências:**
 
 ```bash
-npm ci
+npm install
 ```
 
-O `npm ci` usa o `package-lock.json` para instalar as versões previstas pelo projeto. Esse passo precisa de internet na primeira instalação.
+O `npm install` baixa as dependências com versões diretas fixadas no `package.json` e gera ou atualiza o `package-lock.json`. Esse passo precisa de internet somente na primeira instalação.
 
 **4 — Inicie o aplicativo:**
 
@@ -232,3 +252,11 @@ O código atual roda somente com os módulos nativos do Node.js; `npm ci` contin
 **Feito para aprender, experimentar e conversar com IA direto no navegador.** 🚀
 
 *Este é um projeto independente e educacional. A IA local pode cometer erros; não trate respostas como fatos garantidos.*
+
+### Notas de manutenção (WebLLM)
+
+- Versões diretas fixadas: `@mlc-ai/web-llm@0.2.89` e `esbuild@0.28.2`. Antes de atualizar, valide os identificadores no [catálogo oficial](https://webllm.mlc.ai/models/).
+- `npm run build:vendor` prepara `vendor/webllm/index.js` e `assets/offline-assets.json` a partir das dependências locais. Esses artefatos são ignorados pelo Git e não expostos além dos caminhos autorizados pelo servidor HTTP.
+- O GitHub Actions instala as dependências, executa testes, valida a sintaxe e verifica os assets públicos. Uma instalação em Chrome com WebGPU ainda exige teste manual no hardware real.
+- A porta padrão 8080 permanece configurável via `PORT` e **a mudança de porta altera a origem do cache e do histórico**.
+- Versões de dependências e políticas de cache podem mudar; não trate o cache do navegador como armazenamento garantido.

@@ -99,6 +99,7 @@ export function createModelsPanel({
 
   async function refresh() {
     const version = ++renderVersion;
+    if (panel.hidden) return;
     list.replaceChildren();
     const nativeRow = node('section', 'model-row' + (ai.selectedModel === CHROME_MODEL_ID ? ' selected' : ''));
     nativeRow.append(

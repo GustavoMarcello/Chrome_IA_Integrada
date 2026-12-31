@@ -57,3 +57,25 @@ test('corrige tabela compactada em uma linha e preserva texto inicial', () => {
 test('não interpreta pipes de prosa como tabela', () => {
   assert.deepEqual(parseMarkdownBlocks('O operador a | b funciona.').map(b=>b.type), ['paragraph']);
 });
+
+
+test('renderiza tabela real pelo DOM sem interpretar HTML arbitrário', () => {
+  const mk = (tag) => ({
+    tag, style: {}, children: [], attributes: {}, textContent: '',
+    appendChild(n) { this.children.push(n); },
+    set className(v) { this.attributes.className = v; }
+  });
+  const fakeDoc = {
+    createElement: mk,
+    createTextNode: (text) => ({ text }),
+    createDocumentFragment: () => mk('fragment')
+  };
+  const doc = renderMarkdown('| A | B |\n| --- | --- |\n| <img src=x onerror=alert(1)> | **seguro** |', fakeDoc);
+  const outer = doc.children[0];
+  assert.equal(outer.attributes.className, 'table-scroll');
+  assert.equal(outer.children[0].tag, 'table');
+  assert.equal(outer.children[0].children[0].tag, 'thead');
+  assert.equal(outer.children[0].children[1].tag, 'tbody');
+  assert.ok(!JSON.stringify(doc).includes('"tag":"img"'));
+  assert.ok(JSON.stringify(doc).includes('onerror=alert(1)'));
+});
