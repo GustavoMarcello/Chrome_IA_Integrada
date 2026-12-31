@@ -11,10 +11,11 @@ O **Chrome IA Integrada** é um projeto educacional que usa a [Prompt API do Chr
 - 💬 Criar conversas e continuar de onde parou, aproveitando o contexto recente.
 - 🗂️ Organizar conversas em **projetos** e excluir itens mediante confirmação.
 - 💾 Salvar mensagens e imagens **no próprio navegador**, usando IndexedDB.
-- 📴 Usar o chat **offline após o primeiro download** dos modelos de IA e tradução.
+- ✈️ Usar o chat **offline após o primeiro download** dos modelos de IA e tradução.
 - 🖼️ Colar imagens com **Ctrl + V** ou arrastá-las para a página, conforme o suporte do Chrome.
 - 🌍 Detectar o idioma e traduzir perguntas e respostas quando necessário.
 - ✨ Acompanhar respostas sendo geradas progressivamente, com indicador de atividade.
+- 💻 Exibir exemplos de programação em **blocos de código com linguagem reconhecida e cores de sintaxe**, preservando indentação e palavras-chave durante a tradução.
 - 🎛️ Ajustar o tamanho das respostas e a criatividade nas configurações disponíveis.
 - 📦 **Exportar** um backup JSON com conversas, projetos e imagens.
 
@@ -101,7 +102,30 @@ O projeto tenta **abrir automaticamente o navegador padrão**. Se ele não for o
 
 **Pronto!** 🎉 Você já pode começar a conversar com a IA.
 
-> **Importante:** use exatamente `http://localhost:8080`. Evite abrir `index.html` diretamente ou acessar por `http://192.168.x.x:8080`: a Prompt API precisa de um contexto seguro. Mantenha o terminal com `npm start` aberto enquanto utiliza a versão web. Para parar o servidor, pressione **Ctrl + C**.
+> **Importante:** use o endereço `http://localhost` com a porta exibida no terminal (8080 por padrão). Evite abrir `index.html` diretamente ou acessar por IP da rede: a Prompt API precisa de um contexto seguro. Mantenha `npm start` aberto enquanto utiliza o aplicativo. Para parar, pressione **Ctrl + C**.
+
+### 🔌 Se a porta 8080 estiver ocupada
+
+A porta **8080** é comum em servidores de desenvolvimento, como aplicações Spring Boot, e pode estar em uso por outro projeto. O servidor **não muda de porta automaticamente** para preservar o histórico do navegador.
+
+Primeiro, tente encerrar outra execução do aplicativo com **Ctrl + C**. Se precisar escolher outra porta:
+
+**PowerShell (Windows):**
+
+```powershell
+$env:PORT=8081
+npm start
+```
+
+**Git Bash / Linux / macOS:**
+
+```bash
+PORT=8081 npm start
+```
+
+Depois, abra o endereço mostrado no terminal, por exemplo `http://localhost:8081`.
+
+> **Atenção ao histórico:** o IndexedDB depende da origem, incluindo a porta. As conversas salvas em `http://localhost:8080` **não aparecem automaticamente** em `http://localhost:8081`; elas continuam armazenadas na origem anterior. Para acessar o mesmo histórico, mantenha o mesmo endereço e porta no Chrome.
 
 ### 🤖 Primeiro uso: download do modelo
 
@@ -114,23 +138,6 @@ Experimente enviar:
 > Explique em três frases como funciona uma inteligência artificial.
 
 Nas próximas conversas, se os modelos estiverem instalados, o Chrome geralmente não precisará baixá-los outra vez. Atualizações do navegador, falta de armazenamento ou remoção dos dados dos modelos podem exigir novo download.
-
-### 🔄 Como abrir o projeto depois
-
-Depois da instalação inicial, **não precisa repetir o `git clone` nem o `npm ci` toda vez**. Basta abrir um terminal na pasta `Chrome_IA_Integrada` e executar:
-
-```bash
-npm start
-```
-
-Para **atualizar o código da branch principal** antes de executar, use:
-
-```bash
-git switch main
-git pull origin main
-npm ci
-npm start
-```
 
 ## 📴 Posso usar sem internet?
 
@@ -148,7 +155,7 @@ O servidor funciona em `localhost`; não depende de um servidor remoto para gera
 - **Conversas:** clique em uma conversa na barra lateral para consultar e continuar o histórico.
 - **Projetos:** clique em **+** na seção Projetos para criar um. As conversas ficam organizadas dentro dele.
 - **Imagens:** copie uma imagem e pressione **Ctrl + V** dentro da página ou arraste uma imagem para o chat.
-- **Parâmetros:** ajuste o tamanho da resposta e a criatividade. Na versão web, **Top K numérico não está disponível**; veja a [versão extensão](extension/README.md) para conhecer os controles extras.
+- **Parâmetros:** ajuste o tamanho da resposta e a criatividade. O Top K não aparece nas preferências; a versão extensão usa automaticamente o valor padrão informado pelo modelo.
 - **Excluir:** use o **✕** ao lado da conversa ou do projeto e confirme a exclusão.
 - **Backup:** clique em **Exportar backup local** para salvar um arquivo JSON com seu histórico e suas imagens.
 
@@ -166,7 +173,7 @@ O servidor funciona em `localhost`; não depende de um servidor remoto para gera
 | O modelo aparece como `unavailable` | Confira hardware, espaço livre e `chrome://on-device-internals`. |
 | O primeiro download não começa | Verifique a internet, os requisitos do Chrome e tente enviar uma pergunta pela página. |
 | Tradução ou imagens não funcionam | O par de idiomas ou a modalidade pode não estar disponível; verifique se os recursos correspondentes foram baixados. |
-| A porta 8080 está ocupada | Encerre a execução anterior com **Ctrl + C** e tente novamente. |
+| A porta 8080 está ocupada | Encerre a execução anterior com **Ctrl + C** ou configure `PORT=8081` (veja a seção sobre portas). Tenha em mente que o histórico é separado por porta. |
 
 Para verificar as APIs diretamente no navegador, abra a aplicação, pressione **F12 → Console** e execute:
 
@@ -204,6 +211,14 @@ npm test
 ```
 
 Esses testes verificam a lógica do JavaScript, mas **não substituem testes no Chrome com os modelos locais**.
+
+### Para quem quer estudar a arquitetura
+
+- [Visão da arquitetura](docs/ARCHITECTURE.md): separação de módulos, injeção de provedores e fluxo de mensagens.
+- [Auditoria e recomendações de segurança](SECURITY.md): medidas implementadas e riscos remanescentes.
+- [Contrato dos provedores](providers/README.md): como desenvolver suporte a outro modelo.
+
+O código atual roda somente com os módulos nativos do Node.js; `npm ci` continua disponível para garantir consistência da instalação, mesmo sem pacotes npm de terceiros.
 
 ## 📚 Referências
 

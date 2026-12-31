@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171717">
   <title>Chrome IA Integrada — Chat local</title>
-  <link rel="stylesheet" href="./style.css?v=chat-ui-20261229-8">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -63,19 +63,13 @@
           </select>
           <small id="answer-length-description">A IA responde diretamente ao ponto. Explicações longas somente quando você pedir ou selecionar Detalhada.</small>
         </div>
-        <div class="setting-grid">
-          <label class="setting">
-            <span>Temperature <output id="temperature-value" for="temperature">0.7</output></span>
-            <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7">
-            <small>Menor: respostas mais previsíveis. Maior: mais variedade e criatividade. Na web, usa níveis aproximados de amostragem.</small>
-          </label>
-          <label class="setting">
-            <span>Top K <output id="topk-value" for="topk">8</output></span>
-            <input type="range" id="topk" min="1" max="40" step="1" value="8">
-            <small>Limita as opções de tokens consideradas. Controle numérico disponível somente na extensão do Chrome.</small>
-          </label>
-        </div>
+        <label class="setting">
+          <span>Temperature <output id="temperature-value" for="temperature">0.7</output></span>
+          <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7">
+          <small>Menor: respostas mais previsíveis. Maior: mais variedade e criatividade. Na web, usa níveis aproximados de amostragem.</small>
+        </label>
         <p id="parameter-notice" class="settings-note">As alterações são aplicadas à próxima resposta, criando uma nova sessão do modelo.</p>
+        <p id="settings-change-hint" class="settings-change-hint" role="status" aria-live="polite" hidden>✓ Configurações salvas. As alterações serão aplicadas à próxima resposta.</p>
       </section>
 
       <section class="chat-stage" id="chat-stage" aria-label="Área de conversa">
@@ -119,7 +113,7 @@
       <div class="dialog-actions"><button value="cancel" formnovalidate class="secondary-button">Cancelar</button><button id="project-submit" type="submit" class="primary-button">Criar projeto</button></div>
     </form>
   </dialog>
-  <script defer src="./scripts/boot-check.js?v=chat-ui-20261229-8"></script>
-  <script type="module" src="./index.js?v=chat-ui-20261229-8"></script>
+  <script defer src="./scripts/boot-check.js"></script>
+  <script type="module" src="./index.js"></script>
 </body>
 </html>

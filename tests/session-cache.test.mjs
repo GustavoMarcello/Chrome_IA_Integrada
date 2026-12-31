@@ -62,7 +62,7 @@ function turn({ conversationId = 'c1', assistantMessageId, priorMessages = [], s
     conversationId, assistantMessageId,
     userMessage: { role: 'user', text: 'Hello', images: [] },
     priorMessages,
-    settings: { temperature: .7, topK: 8, answerLength: 'short' },
+    settings: { temperature: .7, answerLength: 'short' },
     signal: { aborted: false },
     modelPreparation: Promise.resolve(),
     onToken: () => {},

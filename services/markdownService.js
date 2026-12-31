@@ -2,6 +2,9 @@
  * Markdown seguro, sem dependências externas nem HTML arbitrário.
  * Tudo é construído por DOM e textContent, sem innerHTML nem execução de scripts.
  */
+import { detectCodeLanguage, normalizeCodeLanguage, labelCodeLanguage } from './codeLanguage.js';
+import { appendHighlightedCode } from './syntaxHighlight.js';
+
 export function parseMarkdownBlocks(input) {
   const lines = String(input ?? '').replace(/\r\n?/g, '\n').split('\n');
   const blocks = [];
@@ -12,6 +15,7 @@ export function parseMarkdownBlocks(input) {
     /^\s{0,3}#{1,6}\s+/.test(line) ||
     /^\s{0,3}>\s?/.test(line) ||
     listPattern.test(line) ||
+    detectCodeLanguage(line) !== '' ||
     /^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line);
 
   while (index < lines.length) {
@@ -69,6 +73,18 @@ export function parseMarkdownBlocks(input) {
         items.push(text);
       }
       blocks.push({ type: 'list', ordered, start, items });
+      continue;
+    }
+
+    // Código sem fences: não transformar indentação em prosa.
+    const implicitLanguage = detectCodeLanguage(line);
+    if (implicitLanguage) {
+      const code = [];
+      while (index < lines.length && lines[index].trim() &&
+          !/^\s{0,3}(?:\x60{3,}|~{3,})/.test(lines[index])) {
+        code.push(lines[index++]);
+      }
+      blocks.push({ type: 'code', language: implicitLanguage, text: code.join('\n') });
       continue;
     }
 
@@ -181,11 +197,22 @@ export function renderMarkdown(source, doc = document) {
         renderInline(node, parseInlineTokens(block.text), doc);
         break;
       case 'code': {
-        node = doc.createElement('pre');
+        const language = normalizeCodeLanguage(block.language) ||
+          detectCodeLanguage(block.text);
+        node = doc.createElement('div');
+        node.className = 'code-panel';
+        const header = doc.createElement('div');
+        header.className = 'code-panel-header';
+        header.textContent = language
+          ? labelCodeLanguage(language)
+          : (block.language ? String(block.language).slice(0, 24) : 'Código');
+        const pre = doc.createElement('pre');
         const code = doc.createElement('code');
-        code.textContent = block.text;
-        if (block.language) code.className = 'language-' + block.language;
-        node.appendChild(code);
+        if (language) code.className = 'language-' + language;
+        appendHighlightedCode(code, block.text, language, doc);
+        pre.appendChild(code);
+        node.appendChild(header);
+        node.appendChild(pre);
         break;
       }
       case 'list':

@@ -55,7 +55,6 @@ export class ProgressiveTranslation {
     this.text = '';
     this.error = null;
     this.queue = Promise.resolve();
-    this.count = 0;
   }
 
   enqueue(source) {
@@ -70,11 +69,23 @@ export class ProgressiveTranslation {
         // Preserva separação entre frases, sem duplicar espaços de forma invisível.
         const separator = suffix || ' ';
         this.text += translated.trimEnd() + separator;
-        this.count++;
         this.onProgress(this.text.trimEnd());
       } catch (error) {
         this.error = error;
       }
+    });
+  }
+
+  /**
+   * Código cru: não passar pela Translator API nem remover indentação.
+   * Usa a mesma fila para manter a ordem entre prosa traduzida e código.
+   */
+  enqueueRaw(source) {
+    if (!source) return;
+    this.queue = this.queue.then(() => {
+      if (this.error || this.signal?.aborted) return;
+      this.text += source;
+      this.onProgress(this.text);
     });
   }
 
