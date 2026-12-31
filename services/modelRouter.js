@@ -28,9 +28,10 @@ export class ModelRouter {
     if (!isValidModelId(id)) throw new TypeError('Modelo desconhecido.');
     if (id === this.selectedModel) return;
     this.nativeAI.releaseSession();
-    if (this.selectedModel !== CHROME_MODEL_ID) this.webAI.abort();
-    this.selectedModel = id;
+    // O próprio provedor verifica se a GPU já carrega o destino. Abortar
+    // incondicionalmente aqui destruía o modelo recém-baixado na troca A→B.
     this.webAI.setModel(id === CHROME_MODEL_ID ? null : id);
+    this.selectedModel = id;
     saveSelectedModel(id, this.storage);
   }
 
