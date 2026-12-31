@@ -2,6 +2,7 @@ import {
   CreateMLCEngine, hasModelInCache, deleteModelAllInfoInCache
 } from '../vendor/webllm/index.js';
 import { findModel } from '../services/modelCatalog.js';
+import { createSerialTaskQueue } from '../services/serialTaskQueue.js';
 import { ThoughtStreamFilter, findRepeatedTail, isCompactQwen, buildWebLLMRequest } from '../services/modelOutput.js';
 
 let engine = null;
@@ -9,15 +10,13 @@ let loadedId = null;
 const send = (id, kind, data = {}) => self.postMessage({ id, kind, ...data });
 
 async function unload() {
-  if (engine) await engine.unload();
+  const oldEngine = engine;
   engine = null;
   loadedId = null;
+  await oldEngine?.unload();
 }
 
-self.addEventListener('message', (event) => {
-  const { id, type, modelId, messages, options } = event.data || {};
-  if (!Number.isSafeInteger(id)) return;
-  (async () => {
+async function handleRequest({ id, type, modelId, messages, options }) {
     if (type === 'cached') {
       if (!findModel(modelId)) throw new Error('Modelo não registrado.');
       send(id, 'result', { value: await hasModelInCache(modelId) });
@@ -47,6 +46,13 @@ self.addEventListener('message', (event) => {
     }
     if (type === 'generate') {
       if (!engine || loadedId !== modelId) throw new Error('Modelo não carregado.');
+      if (!Array.isArray(messages) || messages.length < 1 || messages.length > 20 ||
+          !messages.every((message) => ['system', 'user', 'assistant'].includes(message?.role) &&
+            typeof message.content === 'string') ||
+          !options || !Number.isInteger(options.max_tokens) || options.max_tokens < 1 ||
+          options.max_tokens > 4096) {
+        throw new TypeError('Parâmetros de geração inválidos.');
+      }
       const stream = await engine.chat.completions.create(
         buildWebLLMRequest(modelId, messages, options)
       );
@@ -93,7 +99,18 @@ self.addEventListener('message', (event) => {
       return;
     }
     throw new Error('Operação não permitida.');
-  })().catch((error) => send(id, 'error', {
-    message: error instanceof Error ? error.message : 'Falha na operação de IA.'
-  }));
+}
+
+const enqueue = createSerialTaskQueue();
+self.addEventListener('message', (event) => {
+  const request = event.data;
+  if (!request || !Number.isSafeInteger(request.id) || request.id < 1 ||
+      typeof request.type !== 'string') return;
+  // Todas as mutações e consultas ao estado do engine são executadas na fila.
+  // O canal RPC mantém a correlação entre request.id e resposta.
+  enqueue(() => handleRequest(request)).catch((error) => {
+    send(request.id, 'error', {
+      message: error instanceof Error ? error.message : 'Falha na operação de IA.'
+    });
+  });
 });
