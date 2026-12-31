@@ -97,15 +97,98 @@ export function generationOptionsForModel(modelId, settings = {}) {
   };
 }
 
-export function compactQwenInstruction() {
+export const LANGUAGE_NAMES = Object.freeze({
+  pt: 'Brazilian Portuguese', en: 'English', es: 'Spanish', fr: 'French',
+  de: 'German', ja: 'Japanese', zh: 'Chinese', ko: 'Korean',
+  it: 'Italian', ru: 'Russian', ar: 'Arabic', hi: 'Hindi'
+});
+
+export function languageLabel(code) {
+  return LANGUAGE_NAMES[code] || (typeof code === 'string' && /^[a-z]{2,3}$/i.test(code)
+    ? code.toLowerCase() : 'English');
+}
+
+export function compactQwenInstruction(language = 'pt') {
+  if (language === 'pt') {
+    return [
+      'Você é um assistente local. Responda em português brasileiro claro e natural.',
+      'Responda diretamente à pergunta. Não repita frases ou parágrafos.',
+      'Não mostre raciocínio ou tags think.',
+      'Se não souber, diga isso; não invente fatos.',
+      'Se precisar de código, use blocos Markdown com a linguagem correta.'
+    ].join(' ');
+  }
   return [
-    'Você é um assistente local. Responda em português brasileiro claro e natural.',
-    'Responda diretamente à pergunta. Não repita frases ou parágrafos.',
-    'Não mostre raciocínio, análise, tags think ou etapas internas.',
-    'Se não souber ou não tiver certeza, diga isso em vez de inventar fatos, fontes, nomes ou números.',
-    'Prefira respostas curtas, úteis e objetivas. Use tabelas e código somente quando solicitados.',
-    'Quando houver código, use um bloco Markdown com a linguagem correta.'
+    'You are a helpful local assistant.',
+    'Respond in ' + languageLabel(language) + ', the language of the latest user question.',
+    'Answer directly and concisely. Avoid repetitions and internal reasoning.',
+    'If unsure, say so instead of inventing facts.',
+    'Use fenced Markdown with language tags for code.'
   ].join(' ');
+}
+
+/** Instrução concisa para modelos maiores: menor prefill do que o prompt Chrome. */
+export function webLLMInstruction(language, answerLength = 'short') {
+  const size = {
+    short: 'Keep ordinary answers brief.',
+    balanced: 'Give enough context, without unnecessary length.',
+    detailed: 'Provide details when requested, without repeating yourself.'
+  }[answerLength] || 'Keep ordinary answers brief.';
+  return [
+    'You are a helpful local assistant.',
+    'Respond in ' + languageLabel(language) + ', matching the latest user question.',
+    'When the user explicitly requests another output language, respect that request.',
+    size,
+    'Never show internal reasoning. Do not invent facts or sources.',
+    'Use fenced Markdown with language labels for source code.',
+    'Use valid Markdown tables, one row per line.'
+  ].join(' ');
+}
+
+/** Filtra tags think em tempo linear por delta; evita reanalisar a resposta inteira. */
+export class ThoughtStreamFilter {
+  constructor() {
+    this.visible = '';
+    this.pending = '';
+    this.inThought = false;
+    this.removedThought = false;
+  }
+
+  push(delta) {
+    for (const char of String(delta ?? '')) {
+      if (this.pending || char === '<') {
+        this.pending += char;
+        const open = OPEN.exec(this.pending);
+        const close = CLOSE.exec(this.pending);
+        if (open) {
+          this.inThought = true;
+          this.removedThought = true;
+          this.pending = '';
+        } else if (close) {
+          this.inThought = false;
+          this.removedThought = true;
+          this.pending = '';
+        } else if (!mayBePartialTag(this.pending)) {
+          if (!this.inThought) this.visible += this.pending;
+          this.pending = '';
+        }
+      } else if (!this.inThought) {
+        this.visible += char;
+      }
+    }
+  }
+
+  snapshot() {
+    return this.removedThought ? this.visible.trimStart() : this.visible;
+  }
+
+  finish() {
+    if (!this.inThought && this.pending && !mayBePartialTag(this.pending)) {
+      this.visible += this.pending;
+    }
+    this.pending = '';
+    return this.snapshot();
+  }
 }
 
 /** Monta somente os parâmetros aceitos pelo WebLLM na versão fixada. */
