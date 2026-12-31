@@ -5,7 +5,7 @@
 export function factualityInstruction(language = 'en', { compact = false } = {}) {
   if (compact && language === 'pt') {
     return 'Não invente jogos, continuações, plataformas, datas, fontes nem outros fatos. ' +
-      'Se não tiver certeza, diga isso; não complete listas com palpites. ' +
+      'Se não souber ou não tiver certeza, diga isso; não complete listas com palpites. ' +
       'Se faltar informação essencial, faça uma pergunta objetiva.';
   }
   if (compact) {
