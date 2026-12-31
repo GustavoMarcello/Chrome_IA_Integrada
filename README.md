@@ -267,3 +267,9 @@ O código atual roda somente com os módulos nativos do Node.js; `npm ci` contin
 - O Qwen3.5 0.8B utiliza um prompt **curto, em português brasileiro**, histórico reduzido, limite de tokens específico, `repetition_penalty` e temperatura ajustada para 0,2–0,65. São medidas para melhorar a estabilidade, não uma garantia de precisão factual.
 - Se houver três repetições consecutivas de um mesmo trecho longo, o streaming do 0.8B interrompe a geração e sinaliza a resposta como parcial.
 - **Limitação:** modelos pequenos ainda podem inventar informações. Para perguntas técnicas, detalhadas ou factuais, prefira o Qwen3.5 2B ou 4B e confira informações críticas em fontes confiáveis.
+
+**Teste de regressão sugerido no Chrome:**
+1. Selecione **Qwen3.5 0.8B** e pergunte em português: "Qual é a capital do Brasil? Responda em uma frase.".
+2. Faça uma segunda pergunta em português na mesma conversa, confira se não há repetições e se não aparecem tags de raciocínio.
+3. Repita com **Qwen3.5 2B** para comparar clareza. Desligue a internet e repita os testes com modelos já baixados.
+4. Confira se uma resposta interrompida por repetição mostra o aviso e não é reutilizada como resposta completa no histórico.
