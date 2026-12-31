@@ -321,3 +321,7 @@ button:disabled { opacity: .48; cursor: not-allowed; }
 .model-row-actions .model-installed { color: #bde8c9; background: transparent; border-color: #43614a; }
 .models-progress { min-height: 1.5em; font-size: 12px; color: #b4c9ff; line-height: 1.5; }
 @media(max-width: 850px) { .models-toggle { font-size: 11px; padding: 8px; } }
+
+.model-download-controls { display: flex; gap: 10px; align-items: center; margin: 9px 0; }
+.model-download-controls progress { flex: 1; min-width: 0; height: 11px; accent-color: #9baff0; }
+.model-download-controls button { border: 1px solid #766570; background: #3a303b; color: #ffd9dd; border-radius: 7px; padding: 7px 10px; font-size: 12px; }

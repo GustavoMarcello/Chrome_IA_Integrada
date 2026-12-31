@@ -38,9 +38,9 @@ export class ModelRouter {
     return id === CHROME_MODEL_ID ? false : this.webAI.isCached(id);
   }
 
-  async downloadModel(id, onProgress) {
+  async downloadModel(id, onProgress, options) {
     if (!findModel(id)) throw new TypeError('Modelo desconhecido.');
-    await this.webAI.downloadModel(id, onProgress);
+    await this.webAI.downloadModel(id, onProgress, options);
   }
 
   async removeModel(id) {

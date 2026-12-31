@@ -60,6 +60,10 @@
         </div>
         <div id="models-list" class="models-list"></div>
         <p id="models-progress" class="models-progress" role="status" aria-live="polite"></p>
+        <div class="model-download-controls" id="model-download-controls" hidden>
+          <progress id="model-download-progress" max="100" value="0" aria-label="Progresso do download"></progress>
+          <button id="model-download-cancel" type="button">Cancelar download</button>
+        </div>
         <small>Modelos WebGPU processam texto localmente. Para analisar imagens, use Gemini Nano. Os pesos são mantidos pelo cache do navegador e podem ser removidos pelo Chrome.</small>
       </section>
 

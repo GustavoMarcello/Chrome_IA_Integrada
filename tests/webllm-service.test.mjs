@@ -68,3 +68,15 @@ test('não envia imagens para modelos de texto', async () => {
     priorMessages: [], settings: {}, modelPreparation: Promise.resolve()
   }), /somente texto/);
 });
+
+
+test('cancelamento da transferência encerra o worker e rejeita com AbortError', async () => {
+  const fake = { terminated: false, postMessage() {}, terminate() { this.terminated = true; } };
+  const service = new WebLLMService({ workerFactory: () => fake });
+  service.setModel(MODEL);
+  const controller = new AbortController();
+  const result = service.downloadModel(MODEL, () => {}, { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(result, { name: 'AbortError' });
+  assert.equal(fake.terminated, true);
+});

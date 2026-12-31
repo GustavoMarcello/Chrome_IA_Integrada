@@ -8,7 +8,17 @@ export function createModelsPanel({
   const toggle = dom['models-toggle'];
   const list = dom['models-list'];
   const progress = dom['models-progress'];
+  const downloadControls = dom['model-download-controls'];
+  const progressBar = dom['model-download-progress'];
+  const cancelButton = dom['model-download-cancel'];
+  let downloadController = null;
   let renderVersion = 0;
+
+  cancelButton.addEventListener('click', () => {
+    if (!downloadController || downloadController.signal.aborted) return;
+    cancelButton.disabled = true;
+    downloadController.abort();
+  });
 
   const setOpen = (open) => {
     panel.hidden = !open;
@@ -50,8 +60,12 @@ export function createModelsPanel({
     refresh();
     try { await task(); }
     catch (error) {
-      progress.textContent = 'Falha: ' + error.message;
-      notify('Não foi possível gerenciar o modelo: ' + error.message, 0);
+      if (error.name === 'AbortError') {
+        progress.textContent = 'Download cancelado.';
+      } else {
+        progress.textContent = 'Falha: ' + error.message;
+        notify('Não foi possível gerenciar o modelo: ' + error.message, 0);
+      }
     } finally {
       state.modelLoading = false;
       await updateSelectedStatus();
@@ -79,13 +93,23 @@ export function createModelsPanel({
         throw new Error('Armazenamento do navegador quase cheio. Libere espaço antes de baixar.');
       }
       progress.textContent = 'Iniciando download de ' + model.name + '…';
-      await ai.downloadModel(model.id, ({ progress: value, text }) => {
-        const percent = Math.round((Number(value) || 0) * 100);
-        progress.textContent = 'Baixando ' + model.name + ': ' + percent + '% ' + String(text || '');
-        updateStatus('Baixando modelo: ' + percent + '%', false);
-      });
-      ai.selectModel(model.id);
-      progress.textContent = model.name + ' instalado. Você pode desconectar a internet e continuar usando este navegador.';
+      downloadController = new AbortController();
+      downloadControls.hidden = false;
+      cancelButton.disabled = false;
+      progressBar.value = 0;
+      try {
+        await ai.downloadModel(model.id, ({ progress: value, text }) => {
+          const percent = Math.min(100, Math.max(0, Math.round((Number(value) || 0) * 100)));
+          progressBar.value = percent;
+          progress.textContent = 'Baixando ' + model.name + ': ' + percent + '% ' + String(text || '');
+          updateStatus('Baixando modelo: ' + percent + '%', false);
+        }, { signal: downloadController.signal });
+        ai.selectModel(model.id);
+        progress.textContent = model.name + ' instalado. Você pode desconectar a internet e continuar usando este navegador.';
+      } finally {
+        downloadControls.hidden = true;
+        downloadController = null;
+      }
     });
   }
 

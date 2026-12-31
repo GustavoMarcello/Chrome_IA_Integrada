@@ -14,7 +14,7 @@ const byId = (id) => document.getElementById(id);
 const dom = Object.fromEntries([
   'sidebar', 'new-chat', 'new-project', 'project-list', 'conversation-list', 'conversation-count',
   'close-sidebar', 'open-sidebar', 'export-backup', 'current-project-label', 'model-status',
-  'settings-toggle', 'settings-panel', 'models-toggle', 'models-panel', 'models-close', 'models-list', 'models-progress',
+  'settings-toggle', 'settings-panel', 'models-toggle', 'models-panel', 'models-close', 'models-list', 'models-progress', 'model-download-controls', 'model-download-progress', 'model-download-cancel',
   'parameter-mode', 'answer-length', 'temperature', 'temperature-value',
   'parameter-notice', 'settings-change-hint', 'chat-stage', 'welcome-view', 'messages',
   'notice', 'chat-form', 'image-tray', 'prompt', 'send-button', 'stop-button',

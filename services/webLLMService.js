@@ -103,10 +103,10 @@ export class WebLLMService {
     return this.request('cached', { modelId: id });
   }
 
-  async downloadModel(id, onProgress = () => {}) {
+  async downloadModel(id, onProgress = () => {}, { signal } = {}) {
     if (!findModel(id)) throw new TypeError('Modelo desconhecido.');
     if (this.loadedId === id) return;
-    await this.request('load', { modelId: id }, { onProgress });
+    await this.request('load', { modelId: id }, { onProgress, signal });
     this.loadedId = id;
   }
 
