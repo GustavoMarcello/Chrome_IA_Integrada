@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sanitizeModelOutput, findRepeatedTail, isCompactQwen,
-  generationOptionsForModel, compactQwenInstruction, buildWebLLMRequest
+  generationOptionsForModel, compactQwenInstruction, buildWebLLMRequest,
+  ThoughtStreamFilter, webLLMInstruction
 } from '../services/modelOutput.js';
 
 test('remove raciocínio entre tags e mantém a resposta final', () => {
@@ -63,4 +64,39 @@ test('request Qwen desativa raciocínio no WebLLM; outros modelos não recebem a
   assert.equal(qwen.top_p, 0.9);
   const gemma = buildWebLLMRequest('gemma-4-E2B-it-q4f16_1-MLC', [], {});
   assert.equal(gemma.extra_body, undefined);
+});
+
+
+test('filtro incremental oculta tags divididas entre dezenas de deltas', () => {
+  const raw = '<think>Segredo: análise oculta</think>\n\nFinal em inglês: Hello!';
+  const filter = new ThoughtStreamFilter();
+  for (const char of raw) {
+    filter.push(char);
+    assert.doesNotMatch(filter.snapshot(), /<thi|Segredo|análise oculta|<\/thi/i);
+  }
+  assert.equal(filter.finish(), 'Final em inglês: Hello!');
+});
+
+test('filtro incremental preserva Markdown e comparações legítimas', () => {
+  const raw = 'x < y\n\n' + String.fromCharCode(96).repeat(3) +
+    'js\nconst a = 1 < 2;\n' + String.fromCharCode(96).repeat(3) + '\n';
+  const filter = new ThoughtStreamFilter();
+  for (let i = 0; i < raw.length; i += 3) filter.push(raw.slice(i, i + 3));
+  assert.equal(filter.finish(), raw);
+});
+
+test('filtro incremental não exibe conteúdo após think sem fechamento', () => {
+  const filter = new ThoughtStreamFilter();
+  filter.push('<thi');
+  assert.equal(filter.snapshot(), '');
+  filter.push('nk>texto confidencial');
+  assert.equal(filter.finish(), '');
+});
+
+test('prompts compactos usam o idioma atual sem traduzir tudo para português', () => {
+  assert.match(compactQwenInstruction('en'), /Respond in English/);
+  assert.doesNotMatch(compactQwenInstruction('en'), /Responda em português/);
+  assert.match(compactQwenInstruction('pt'), /português brasileiro/);
+  assert.match(webLLMInstruction('es'), /Respond in Spanish/);
+  assert.match(webLLMInstruction('fr'), /Respond in French/);
 });
