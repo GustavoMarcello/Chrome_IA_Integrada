@@ -3,7 +3,8 @@ import {
 } from '../vendor/webllm/index.js';
 import { findModel } from '../services/modelCatalog.js';
 import { createSerialTaskQueue } from '../services/serialTaskQueue.js';
-import { ThoughtStreamFilter, findRepeatedTail, isCompactQwen, buildWebLLMRequest } from '../services/modelOutput.js';
+import { ThoughtStreamFilter, buildWebLLMRequest } from '../services/modelOutput.js';
+import { detectGenerationLoop } from '../services/generationLoopGuard.js';
 
 let engine = null;
 let loadedId = null;
@@ -60,7 +61,6 @@ async function handleRequest({ id, type, modelId, messages, options }) {
       // resposta inteira a cada token, acumulamos deltas e publicamos
       // no máximo ~12 atualizações por segundo para liberar a UI.
       const filter = new ThoughtStreamFilter();
-      const compact = isCompactQwen(modelId);
       let lastPublished = '';
       let lastPublishedAt = 0;
       let nextRepetitionCheck = 64;
@@ -72,9 +72,9 @@ async function handleRequest({ id, type, modelId, messages, options }) {
         filter.push(delta);
 
         // Verificar ciclos em blocos, não em cada token gerado.
-        if (compact && filter.visible.length >= nextRepetitionCheck) {
+        if (filter.visible.length >= nextRepetitionCheck) {
           const current = filter.snapshot();
-          const repetition = findRepeatedTail(current);
+          const repetition = detectGenerationLoop(current);
           nextRepetitionCheck = filter.visible.length + 48;
           if (repetition) {
             finalText = current.slice(0, repetition.cutAt).trimEnd();

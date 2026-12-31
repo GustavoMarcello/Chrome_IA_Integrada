@@ -1,4 +1,7 @@
 import test from 'node:test';
+import { detectGenerationLoop, findRunawayEnumeratedList } from '../services/generationLoopGuard.js';
+import { factualityInstruction } from '../services/factualityGuidance.js';
+import { buildSystemInstruction } from '../services/promptBuilder.js';
 import assert from 'node:assert/strict';
 import {
   sanitizeModelOutput, findRepeatedTail, isCompactQwen,
@@ -99,4 +102,41 @@ test('prompts compactos usam o idioma atual sem traduzir tudo para português', 
   assert.match(compactQwenInstruction('pt'), /português brasileiro/);
   assert.match(webLLMInstruction('es'), /Respond in Spanish/);
   assert.match(webLLMInstruction('fr'), /Respond in French/);
+});
+
+
+test('bloqueia sequência de continuações inventadas com ordinais crescentes', () => {
+  const prefix = '- Call of Duty: Advanced Warfare III\n- Call of Duty: Infinite Warfare\n';
+  const generated = prefix + [
+    'Call of Duty: Ghosts',
+    ...['II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'].map(s => 'Call of Duty: Ghosts ' + s)
+  ].map(title => '- ' + title + '\n').join('');
+  const detected = detectGenerationLoop(generated);
+  assert.equal(detected?.type, 'enumerated-list');
+  assert.equal(generated.slice(0, detected.cutAt), prefix);
+});
+
+test('preserva listas distintas, sequências curtas e código Markdown', () => {
+  const series = ['I','II','III','IV','V','VI','VII','VIII'].map(s => '- Final Fantasy ' + s + '\n').join('');
+  assert.equal(findRunawayEnumeratedList(series), null);
+  assert.equal(findRunawayEnumeratedList('- Call of Duty: Ghosts II\n- Call of Duty: Ghosts III'), null);
+  const fence = String.fromCharCode(96).repeat(3);
+  assert.equal(findRunawayEnumeratedList(fence + 'text\n' +
+    Array.from({length: 12}, (_,i) => '- Call of Duty: Ghosts ' + (i + 1) + '\n').join('') +
+    fence + '\n'), null);
+  assert.equal(findRunawayEnumeratedList('- Metal Gear Solid 2\n- God of War 2\n- Resident Evil 4\n'), null);
+});
+
+test('todos os provedores recebem instruções para não inventar e perguntar quando necessário', () => {
+  for (const content of [
+    compactQwenInstruction('pt'),
+    compactQwenInstruction('en'),
+    webLLMInstruction('en'),
+    buildSystemInstruction({language: 'English'})
+  ]) {
+    assert.match(content, /invent|fabricat/i);
+    assert.match(content, /pergunta|question/i);
+    assert.match(content, /lista|list/i);
+  }
+  assert.match(factualityInstruction(), /uncertain/);
 });

@@ -3,6 +3,8 @@
  * Opera sobre snapshots cumulativos para lidar com tags divididas entre tokens.
  */
 import { generationPresetForModel } from './samplingProfiles.js';
+import { factualityInstruction } from './factualityGuidance.js';
+export { findRepeatedTail } from './generationLoopGuard.js';
 const OPEN = /^<think\s*>/i;
 const CLOSE = /^<\/think\s*>/i;
 const PREFIXES = ['<think>', '</think>'];
@@ -47,32 +49,6 @@ export function sanitizeModelOutput(raw, { streaming = false } = {}) {
   return removedThought ? visible.trimStart() : visible;
 }
 
-/**
- * Detecta três cópias consecutivas de 4 a 72 palavras ao final do texto.
- * Use só nos modelos pequenos, preservando a primeira cópia.
- */
-export function findRepeatedTail(text, { minWords = 4, maxWords = 72 } = {}) {
-  const words = [...String(text ?? '').matchAll(/[\p{L}\p{N}]+/gu)].map((match) => ({
-    word: match[0].toLocaleLowerCase('pt-BR'), start: match.index
-  }));
-  const count = words.length;
-  if (count < minWords * 3) return null;
-  for (let size = Math.min(maxWords, Math.floor(count / 3)); size >= minWords; size--) {
-    const first = count - size * 3;
-    let repeated = true;
-    for (let i = 0; i < size; i++) {
-      const word = words[first + i].word;
-      if (word !== words[first + size + i].word ||
-          word !== words[first + size * 2 + i].word) {
-        repeated = false;
-        break;
-      }
-    }
-    if (repeated) return { cutAt: words[first + size].start, repeatedWords: size };
-  }
-  return null;
-}
-
 export function isCompactQwen(modelId) {
   return typeof modelId === 'string' && modelId.startsWith('Qwen3.5-0.8B-');
 }
@@ -100,7 +76,7 @@ export function compactQwenInstruction(language = 'pt') {
       'Você é um assistente local. Responda em português brasileiro claro e natural.',
       'Responda diretamente à pergunta. Não repita frases ou parágrafos.',
       'Não mostre raciocínio ou tags think.',
-      'Se não souber, diga isso; não invente fatos.',
+      factualityInstruction('pt', { compact: true }),
       'Se precisar de código, use blocos Markdown com a linguagem correta.'
     ].join(' ');
   }
@@ -108,7 +84,7 @@ export function compactQwenInstruction(language = 'pt') {
     'You are a helpful local assistant.',
     'Respond in ' + languageLabel(language) + ', the language of the latest user question.',
     'Answer directly and concisely. Avoid repetitions and internal reasoning.',
-    'If unsure, say so instead of inventing facts.',
+    factualityInstruction(language, { compact: true }),
     'Use fenced Markdown with language tags for code.'
   ].join(' ');
 }
@@ -125,7 +101,8 @@ export function webLLMInstruction(language, answerLength = 'short') {
     'Respond in ' + languageLabel(language) + ', matching the latest user question.',
     'When the user explicitly requests another output language, respect that request.',
     size,
-    'Never show internal reasoning. Do not invent facts or sources.',
+    'Never show internal reasoning.',
+    factualityInstruction(language),
     'Use fenced Markdown with language labels for source code.',
     'Use valid Markdown tables, one row per line.'
   ].join(' ');
