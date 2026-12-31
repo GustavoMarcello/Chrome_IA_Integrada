@@ -99,10 +99,10 @@ cd Chrome_IA_Integrada
 **3 — Instale as dependências:**
 
 ```bash
-npm install
+npm ci
 ```
 
-O `npm install` baixa as dependências com versões diretas fixadas no `package.json` e gera ou atualiza o `package-lock.json`. Esse passo precisa de internet somente na primeira instalação.
+O `npm ci` instala as dependências conforme as versões exatas registradas em `package-lock.json`, preservando a reprodutibilidade. A instalação inicial precisa de internet; os próximos usos podem funcionar offline com as dependências e modelos previamente armazenados.
 
 **4 — Inicie o aplicativo:**
 
