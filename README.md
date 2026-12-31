@@ -214,9 +214,15 @@ Chrome_IA_Integrada/
 ├── index.html               # Interface
 ├── index.js                 # Conversas e interações
 ├── style.css                # Estilos
-├── services/                # IA, idioma, histórico e Markdown
+├── app/                     # Casos de uso, estado e controles de UI
+├── services/                # IA, idioma, histórico, RPC, perfis e Markdown
+├── providers/               # Adaptadores da Prompt API e contratos
+├── workers/                 # Inferência WebGPU isolada e serializada
+├── ui/                      # Renderização da conversa
 ├── scripts/start.mjs        # Servidor local
-├── tests/                   # Testes automatizados
+├── scripts/build-vendor.mjs # Bundle e manifesto offline
+├── sw.js                    # Service Worker do shell offline
+├── tests/                   # Testes funcionais e de segurança
 ├── extension/               # Versão extensão do Chrome
 ├── manifest.json
 ├── package-lock.json
@@ -238,7 +244,7 @@ Esses testes verificam a lógica do JavaScript, mas **não substituem testes no 
 - [Auditoria e recomendações de segurança](SECURITY.md): medidas implementadas e riscos remanescentes.
 - [Contrato dos provedores](providers/README.md): como desenvolver suporte a outro modelo.
 
-O código atual roda somente com os módulos nativos do Node.js; `npm ci` continua disponível para garantir consistência da instalação, mesmo sem pacotes npm de terceiros.
+O servidor HTTP roda com módulos nativos do Node.js. A inferência WebGPU usa `@mlc-ai/web-llm` e o bundle do navegador é gerado com `esbuild`; ambas as dependências estão fixadas em `package-lock.json`. Use `npm ci` para reproduzir a instalação.
 
 ## 📚 Referências
 
@@ -257,7 +263,7 @@ O código atual roda somente com os módulos nativos do Node.js; `npm ci` contin
 
 - Versões diretas fixadas: `@mlc-ai/web-llm@0.2.89` e `esbuild@0.28.2`. Antes de atualizar, valide os identificadores no [catálogo oficial](https://webllm.mlc.ai/models/).
 - `npm run build:vendor` prepara `vendor/webllm/index.js` e `assets/offline-assets.json` a partir das dependências locais. Esses artefatos são ignorados pelo Git e não expostos além dos caminhos autorizados pelo servidor HTTP.
-- O GitHub Actions instala as dependências, executa testes, valida a sintaxe e verifica os assets públicos. Uma instalação em Chrome com WebGPU ainda exige teste manual no hardware real.
+- O GitHub Actions instala as dependências, audita vulnerabilidades de severidade alta/crítica nas dependências de produção, executa testes, valida a sintaxe e verifica os recursos públicos. Uma instalação em Chrome com WebGPU ainda exige teste manual no hardware real.
 - A porta padrão 8080 permanece configurável via `PORT` e **a mudança de porta altera a origem do cache e do histórico**.
 - Versões de dependências e políticas de cache podem mudar; não trate o cache do navegador como armazenamento garantido.
 
@@ -294,3 +300,21 @@ A interface apresenta apenas **Curta e simples**, **Equilibrada** e **Detalhada*
 | Gemini Nano (Chrome) | 0,30 | 0,40 | 0,30 |
 
 Esses números são perfis conservadores selecionados para o projeto, **não temperaturas oficiais ou garantidamente ideais**: devem ser avaliados com os modelos reais no hardware de destino. No Chrome web sem temperatura numérica, o valor é convertido para o preset de amostragem disponível. A extensão usa o valor numérico somente quando o Chrome oferece esse recurso e respeita o limite máximo do modelo. As preferências antigas de temperatura e Top K são ignoradas e não voltam a ser persistidas após atualizar o tamanho.
+
+### Revisão de arquitetura e segurança
+
+A comunicação com o Web Worker passa por um cliente RPC isolado, que correlaciona IDs de operações, limpa listeners de cancelamento e não mantém requisições pendentes em caso de erro. As operações WebGPU são serializadas; downloads concorrentes do mesmo modelo compartilham uma única carga. Trocar para um modelo já carregado não o descarrega desnecessariamente.
+
+O catálogo consulta o cache sem bloquear a construção das demais linhas. O IndexedDB fecha conexões quando recebe `versionchange` e evita deixar conexões abertas após uma atualização bloqueada. O servidor usa allowlist de arquivos, validação estrita de Host e caminhos reais, CSP, COOP e Permissions-Policy; tabelas Markdown usam classes CSS em vez de estilos inline.
+
+O comando completo para revisar a contribuição é:
+
+```bash
+npm ci
+npm run check
+npm test
+npm audit --omit=dev --audit-level=high
+npm run build:vendor
+```
+
+Os controles são verificados no CI Linux/Windows quando aplicável. A auditoria e os testes não garantem ausência total de vulnerabilidades; inferência WebGPU, disponibilidade de modelos, uso de memória e comportamento offline ainda precisam de verificação manual em Chrome compatível. Consulte [arquitetura](docs/ARCHITECTURE.md) e [política de segurança](SECURITY.md) para as limitações.
