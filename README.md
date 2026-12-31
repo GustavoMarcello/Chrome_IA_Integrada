@@ -175,7 +175,7 @@ O servidor funciona em `localhost`; não depende de um servidor remoto para gera
 - **Conversas:** clique em uma conversa na barra lateral para consultar e continuar o histórico.
 - **Projetos:** clique em **+** na seção Projetos para criar um. As conversas ficam organizadas dentro dele.
 - **Imagens:** copie uma imagem e pressione **Ctrl + V** dentro da página ou arraste uma imagem para o chat.
-- **Parâmetros:** ajuste o tamanho da resposta e a criatividade. O Top K não aparece nas preferências; a versão extensão usa automaticamente o valor padrão informado pelo modelo.
+- **Parâmetros:** escolha apenas o tamanho da resposta. A amostragem (temperatura e demais controles) é ajustada automaticamente para cada modelo; Top K também não aparece nas preferências.
 - **Excluir:** use o **✕** ao lado da conversa ou do projeto e confirme a exclusão.
 - **Backup:** clique em **Exportar backup local** para salvar um arquivo JSON com seu histórico e suas imagens.
 
@@ -264,7 +264,7 @@ O código atual roda somente com os módulos nativos do Node.js; `npm ci` contin
 ### Qualidade das respostas e prevenção de repetições
 
 - Para os modelos Qwen, a aplicação envia `extra_body.enable_thinking = false` ao WebLLM. Mesmo quando um modelo devolve `<think>...</think>`, a aplicação remove esse conteúdo **durante o streaming e antes do salvamento**, sem exibir fragmentos parciais.
-- O Qwen3.5 0.8B utiliza um prompt **curto, no idioma detectado da pergunta**, histórico reduzido, limite de tokens específico, `repetition_penalty` e temperatura ajustada para 0,2–0,65. São medidas para melhorar a estabilidade, não uma garantia de precisão factual.
+- O Qwen3.5 0.8B utiliza um prompt **curto, no idioma detectado da pergunta**, histórico reduzido, limite de tokens específico, `repetition_penalty` e temperaturas automáticas de 0,25 a 0,35 conforme o tamanho da resposta. São medidas para melhorar a estabilidade, não uma garantia de precisão factual.
 - Se houver três repetições consecutivas de um mesmo trecho longo, o streaming do 0.8B interrompe a geração e sinaliza a resposta como parcial.
 - **Limitação:** modelos pequenos ainda podem inventar informações. Para perguntas técnicas, detalhadas ou factuais, prefira o Qwen3.5 2B ou 4B e confira informações críticas em fontes confiáveis.
 
@@ -280,3 +280,17 @@ O código atual roda somente com os módulos nativos do Node.js; `npm ci` contin
 - Os modelos WebGPU respondem diretamente no idioma detectado, sem traduzir a entrada e a saída. O idioma fica associado ao turno no histórico local. Mensagens curtas e ambíguas podem manter o idioma anterior; o usuário pode especificar o idioma quando necessário.
 - Para diminuir latência de *prefill*, o contexto enviado aos modelos WebLLM foi reduzido e o prompt de sistema ficou mais curto. O Web Worker agora filtra tags e acumula deltas incrementalmente, agrupando mensagens de streaming; a interface renderiza Markdown em intervalos controlados e evita reconstruir o conteúdo quando ele não mudou.
 - Esses ajustes reduzem trabalho no JavaScript e a sensação de travamento, mas a velocidade real de geração de tokens continua dependendo da GPU, da RAM, do modelo selecionado e do tamanho da pergunta e do histórico.
+
+### Temperatura automática por modelo e tamanho
+
+A interface apresenta apenas **Curta e simples**, **Equilibrada** e **Detalhada**. A opção de temperatura manual foi removida para evitar configurações instáveis como 2.0. Temperaturas menores privilegiam a consistência; **Detalhada aumenta o limite de tokens, não a aleatoriedade**.
+
+| Modelo | Curta | Equilibrada | Detalhada |
+|---|---:|---:|---:|
+| Qwen3.5 0.8B | 0,25 | 0,35 | 0,30 |
+| Qwen3.5 2B (ambas as variantes) | 0,35 | 0,45 | 0,35 |
+| Qwen3.5 4B | 0,45 | 0,50 | 0,40 |
+| Gemma 4 E2B | 0,40 | 0,50 | 0,40 |
+| Gemini Nano (Chrome) | 0,30 | 0,40 | 0,30 |
+
+Esses números são perfis conservadores selecionados para o projeto, **não temperaturas oficiais ou garantidamente ideais**: devem ser avaliados com os modelos reais no hardware de destino. No Chrome web sem temperatura numérica, o valor é convertido para o preset de amostragem disponível. A extensão usa o valor numérico somente quando o Chrome oferece esse recurso e respeita o limite máximo do modelo. As preferências antigas de temperatura e Top K são ignoradas e não voltam a ser persistidas após atualizar o tamanho.

@@ -47,7 +47,7 @@ test('worker simulado verifica cache, acompanha download e faz streaming', async
   });
   assert.equal(result.text, 'Olá');
   assert.deepEqual(tokens, ['Olá']);
-  assert.ok(fake.sent.some((item) => item.type === 'generate' && item.options.temperature === .7));
+  assert.ok(fake.sent.some((item) => item.type === 'generate' && item.options.temperature === .35));
 });
 
 test('abortar cancela pendências e termina o worker para liberar recursos', async () => {
@@ -144,7 +144,7 @@ test('0.8B limita histórico e configura o sampling para português', async () =
   assert.ok(req.messages.slice(1, -1).every((item) => item.content.length <= 900));
   assert.match(req.messages[0].content, /português brasileiro/i);
   assert.ok(req.options.repetition_penalty > 1);
-  assert.equal(req.options.temperature, 0.65);
+  assert.equal(req.options.temperature, 0.25);
   assert.equal(result.repetitionDetected, true);
   assert.equal(result.text, 'Certo.');
 });
@@ -215,7 +215,7 @@ test('Qwen 0.8B não força português ao receber uma pergunta em inglês', asyn
   assert.equal(response.detectedLanguage, 'en');
   assert.match(requests[0].messages[0].content, /Respond in English/);
   assert.ok(requests[0].messages[0].content.length < 500);
-  assert.equal(requests[0].options.temperature, 0.65);
+  assert.equal(requests[0].options.temperature, 0.25);
 });
 
 test('histórico longo é limitado na inferência, mas não na memória salva', async () => {

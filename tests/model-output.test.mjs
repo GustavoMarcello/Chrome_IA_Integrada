@@ -40,17 +40,17 @@ test('repetição longa é interrompível sem apagar a primeira cópia', () => {
   assert.equal(findRepeatedTail('Um, dois, três e quatro. Depois outro assunto.'), null);
 });
 
-test('Qwen 0.8B recebe geração curta e modelos maiores mantêm configurações', () => {
+test('Qwen 0.8B ignora temperatura legada e modelos maiores aplicam perfis', () => {
   const tiny = 'Qwen3.5-0.8B-q4f16_1-MLC';
   const big = 'Qwen3.5-4B-q4f16_1-MLC';
   assert.equal(isCompactQwen(tiny), true);
   assert.equal(isCompactQwen(big), false);
-  const compact = generationOptionsForModel(tiny, { temperature: 1.8 });
-  assert.equal(compact.temperature, 0.65);
+  const compact = generationOptionsForModel(tiny, { temperature: 1.8, answerLength: 'short' });
+  assert.equal(compact.temperature, 0.25);
   assert.ok(compact.repetition_penalty > 1);
   assert.ok(compact.max_tokens < 512);
-  assert.deepEqual(generationOptionsForModel(big, { temperature: 1.8 }),
-    { temperature: 1.8, max_tokens: 512 });
+  assert.deepEqual(generationOptionsForModel(big, { temperature: 1.8, answerLength:'short' }),
+    { temperature: 0.45, top_p: 0.9, repetition_penalty: 1.06, max_tokens: 512 });
   assert.match(compactQwenInstruction(), /português brasileiro/i);
   assert.match(compactQwenInstruction(), /não souber/i);
 });
@@ -61,7 +61,7 @@ test('request Qwen desativa raciocínio no WebLLM; outros modelos não recebem a
     [{ role: 'user', content: 'Olá' }], options);
   assert.equal(qwen.extra_body.enable_thinking, false);
   assert.equal(qwen.repetition_penalty, 1.12);
-  assert.equal(qwen.top_p, 0.9);
+  assert.equal(qwen.top_p, 0.85);
   const gemma = buildWebLLMRequest('gemma-4-E2B-it-q4f16_1-MLC', [], {});
   assert.equal(gemma.extra_body, undefined);
 });

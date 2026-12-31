@@ -1,5 +1,5 @@
 /* Cache do aplicativo; os pesos de IA são armazenados separadamente pelo WebLLM. */
-const SHELL_CACHE = 'chrome-ia-shell-v2';
+const SHELL_CACHE = 'chrome-ia-shell-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
