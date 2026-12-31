@@ -57,7 +57,7 @@ test('abortar cancela pendências e termina o worker para liberar recursos', asy
   service.abort();
   await assert.rejects(request, { name: 'AbortError' });
   assert.equal(worker.terminated, true);
-  assert.equal(service.pending.size, 0);
+  assert.equal(service.rpc.pending.size, 0);
 });
 
 test('não envia imagens para modelos de texto', async () => {
@@ -271,4 +271,61 @@ test('mensagem curta ambígua pode herdar idioma da conversa, sem forçar pt', a
     modelPreparation: Promise.resolve(), onToken: () => {}, onStatus: () => {}
   });
   assert.equal(response.detectedLanguage, 'en');
+});
+
+
+test('cargas simultâneas do mesmo modelo compartilham uma única requisição', async () => {
+  const dispatched = [];
+  const worker = {
+    onmessage: null,
+    postMessage(message) { dispatched.push(message); },
+    terminate() {}
+  };
+  const service = new WebLLMService({ workerFactory: () => worker });
+  service.setModel(MODEL);
+  const first = service.downloadModel(MODEL);
+  const second = service.downloadModel(MODEL);
+  assert.equal(dispatched.filter(({ type }) => type === 'load').length, 1);
+  worker.onmessage({ data: { id: dispatched[0].id, kind: 'result', value: true } });
+  await Promise.all([first, second]);
+  assert.equal(service.loadedId, MODEL);
+  assert.equal(service.loading, null);
+});
+
+test('não inicia carga de outro modelo em paralelo', async () => {
+  const dispatched = [];
+  const worker = {
+    onmessage: null,
+    postMessage(message) { dispatched.push(message); },
+    terminate() {}
+  };
+  const service = new WebLLMService({ workerFactory: () => worker });
+  service.setModel(MODEL);
+  const first = service.downloadModel(MODEL);
+  await assert.rejects(
+    service.downloadModel('Qwen3.5-4B-q4f16_1-MLC'),
+    /Outro modelo ainda está sendo carregado/
+  );
+  worker.onmessage({ data: { id: dispatched[0].id, kind: 'result', value: true } });
+  await first;
+});
+
+test('worker encerrado nunca conta como modelo carregado', async () => {
+  const dispatched = [];
+  const worker = {
+    onmessage: null,
+    postMessage(message) {
+      dispatched.push(message);
+      queueMicrotask(() => this.onmessage({
+        data: { id: message.id, kind: 'result', value: true }
+      }));
+    },
+    terminate() {}
+  };
+  const service = new WebLLMService({ workerFactory: () => worker });
+  service.setModel(MODEL);
+  await service.downloadModel(MODEL);
+  service.rpc.abortAll(new Error('falha GPU'));
+  await service.downloadModel(MODEL);
+  assert.equal(dispatched.filter(({ type }) => type === 'load').length, 2);
 });

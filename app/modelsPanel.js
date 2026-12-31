@@ -25,16 +25,28 @@ export function createModelsPanel({
     toggle.setAttribute('aria-expanded', String(open));
     if (open) {
       closeSettings();
-      refresh();
+      void refresh();
+    } else {
+      // Ignora respostas de cache de um painel fechado/reaberto.
+      renderVersion++;
     }
   };
 
   async function updateSelectedStatus() {
-    const status = await ai.checkRequirements();
-    state.capabilities = await ai.getParameterCapabilities();
-    updateSettingsUI();
-    updateStatus(status.text, status.ready);
-    return status;
+    try {
+      const status = await ai.checkRequirements();
+      state.capabilities = status.ready
+        ? await ai.getParameterCapabilities().catch(() => null)
+        : null;
+      updateSettingsUI();
+      updateStatus(status.text, status.ready);
+      return status;
+    } catch (error) {
+      state.capabilities = null;
+      updateSettingsUI();
+      updateStatus('Falha ao verificar o modelo local: ' + error.message, false);
+      return { ready: false };
+    }
   }
 
   function node(tag, className, text) {
@@ -125,17 +137,23 @@ export function createModelsPanel({
     const version = ++renderVersion;
     if (panel.hidden) return;
     list.replaceChildren();
+
     const nativeRow = node('section', 'model-row' + (ai.selectedModel === CHROME_MODEL_ID ? ' selected' : ''));
     nativeRow.append(
       node('div', 'model-row-title', 'Gemini Nano · Chrome'),
       node('div', 'model-row-meta', 'Modelo nativo · aceita imagens · depende do Chrome')
     );
     const nativeActions = node('div', 'model-row-actions');
-    nativeActions.append(action(ai.selectedModel === CHROME_MODEL_ID ? 'Em uso' : 'Usar', () => choose(CHROME_MODEL_ID),
-      { disabled: isChatBusy(state) || ai.selectedModel === CHROME_MODEL_ID }));
+    nativeActions.append(action(ai.selectedModel === CHROME_MODEL_ID ? 'Em uso' : 'Usar',
+      () => choose(CHROME_MODEL_ID), {
+        disabled: isChatBusy(state) || ai.selectedModel === CHROME_MODEL_ID
+      }));
     nativeRow.appendChild(nativeActions);
     list.appendChild(nativeRow);
-    for (const model of MODEL_CATALOG) {
+
+    // Desenha todo o catálogo primeiro; consultas ao cache ficam concorrentes
+    // sem bloquear as linhas restantes nem a interação do navegador.
+    const rows = MODEL_CATALOG.map((model) => {
       const row = node('section', 'model-row' + (ai.selectedModel === model.id ? ' selected' : ''));
       const title = node('div', 'model-row-title');
       title.appendChild(node('strong', '', model.name));
@@ -147,25 +165,33 @@ export function createModelsPanel({
       actions.appendChild(placeholder);
       row.appendChild(actions);
       list.appendChild(row);
+      return { model, actions, placeholder };
+    });
+
+    await Promise.all(rows.map(async ({ model, actions, placeholder }) => {
       try {
         const cached = await ai.isCached(model.id);
-        if (version !== renderVersion) return;
+        if (version !== renderVersion || panel.hidden) return;
         actions.replaceChildren();
         if (cached) {
           actions.appendChild(action(ai.selectedModel === model.id ? 'Em uso' : 'Usar',
-            () => choose(model.id), { disabled: isChatBusy(state) || ai.selectedModel === model.id,
-            className: ai.selectedModel === model.id ? 'model-installed' : '' }));
-          actions.appendChild(action('Excluir', () => remove(model),
-            { disabled: isChatBusy(state), className: 'model-delete' }));
+            () => choose(model.id), {
+              disabled: isChatBusy(state) || ai.selectedModel === model.id,
+              className: ai.selectedModel === model.id ? 'model-installed' : ''
+            }));
+          actions.appendChild(action('Excluir', () => remove(model), {
+            disabled: isChatBusy(state), className: 'model-delete'
+          }));
         } else {
-          actions.appendChild(action('↓ Baixar', () => download(model),
-            { disabled: isChatBusy(state) }));
+          actions.appendChild(action('↓ Baixar', () => download(model), {
+            disabled: isChatBusy(state)
+          }));
         }
       } catch (error) {
-        if (version !== renderVersion) return;
+        if (version !== renderVersion || panel.hidden) return;
         placeholder.textContent = 'Não foi possível consultar o cache: ' + error.message;
       }
-    }
+    }));
   }
 
   toggle.addEventListener('click', () => setOpen(panel.hidden));

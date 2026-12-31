@@ -42,5 +42,21 @@ test('router troca provedor e preserva fallback multimodal', () => {
   assert.equal(router.requiresLanguageTools(), false);
   router.selectModel(CHROME_MODEL_ID);
   assert.equal(router.supportsImages(), true);
-  assert.ok(calls.includes('web-abort'));
+  assert.ok(calls.includes('web-model:null'), 'o provedor gerencia o ciclo de vida do modelo');
+});
+
+
+test('router não aborta modelo WebGPU recém-baixado ao selecionar destino', () => {
+  const calls = [];
+  const native = { releaseSession() { calls.push('release-native'); } };
+  const web = {
+    loadedId: 'Qwen3.5-4B-q4f16_1-MLC',
+    setModel(id) { calls.push('set:' + id); },
+    abort() { calls.push('abort'); }
+  };
+  const storage = { getItem: () => 'Qwen3.5-2B-q4f16_1-MLC', setItem() {} };
+  const router = new ModelRouter(native, web, storage);
+  router.selectModel('Qwen3.5-4B-q4f16_1-MLC');
+  assert.equal(router.selectedModel, web.loadedId);
+  assert.ok(!calls.includes('abort'), 'não descartar os pesos que já estão na GPU');
 });
