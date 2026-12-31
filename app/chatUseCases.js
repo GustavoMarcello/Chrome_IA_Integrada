@@ -114,7 +114,7 @@ async function submitChat() {
     assistantMessage.samplingApplied = result.samplingApplied;
     if (result.repetitionDetected) {
       assistantMessage.partial = true;
-      notify('O modelo entrou em repetição e a resposta foi encerrada. Para perguntas mais complexas, experimente Qwen3.5 2B.', 0);
+      notify('O modelo repetiu um padrão e a geração foi interrompida. A resposta é parcial e pode conter informações incorretas. Reformule a pergunta ou escolha um modelo maior.', 0);
     }
     assistantMessage.language = result.detectedLanguage;
     userMessage.language = result.detectedLanguage;
