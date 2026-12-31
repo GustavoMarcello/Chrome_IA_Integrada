@@ -8,7 +8,7 @@ O **Chrome IA Integrada** é um projeto educacional que oferece a [Prompt API do
 
 ## 🧠 Modelos alternativos no WebGPU
 
-Na área **◈ Modelos**, escolha **Gemini Nano (Chrome)** ou baixe modelos de texto independentes usando [WebLLM](https://webllm.mlc.ai/). O catálogo inicial é:
+Na área **◈ Modelos**, escolha **Gemini Nano (Chrome)** ou baixe modelos de texto independentes usando [WebLLM](https://webllm.mlc.ai/). A instalação exibe **progresso percentual** e permite **cancelar o download**, encerrando o processamento do Web Worker sem afetar as conversas já salvas. O catálogo inicial é:
 
 | Modelo | VRAM estimada | Finalidade |
 |---|---:|---|
