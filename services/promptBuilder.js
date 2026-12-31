@@ -15,6 +15,7 @@ export function buildSystemInstruction({ language, answerLength = 'short', trans
     'Do not invent facts, URLs, citations or capabilities.',
     'Give exactly one answer. Do not repeat paragraphs or append a duplicate translated version.',
     'When output contains source code, open a separate fenced Markdown block with three backtick characters and the language tag (python, javascript, typescript, java, sql, html, css, bash, etc). Put code only inside the block and keep exact indentation and syntax. The closing fence must be on its own line. Never replace code with pseudocode or translated natural-language fragments. Explanations belong outside the code block.',
+    'For tables, use valid Markdown tables: header row, separator row with at least three dashes per column, and each data row on its own line. Leave a blank line before and after tables. Never collapse table rows into a single line.',
     formatRule
   ].join(' ');
 }
