@@ -11,7 +11,7 @@ O **Chrome IA Integrada** é um projeto educacional que usa a [Prompt API do Chr
 - 💬 Criar conversas e continuar de onde parou, aproveitando o contexto recente.
 - 🗂️ Organizar conversas em **projetos** e excluir itens mediante confirmação.
 - 💾 Salvar mensagens e imagens **no próprio navegador**, usando IndexedDB.
-- 📴 Usar o chat **offline após o primeiro download** dos modelos de IA e tradução.
+- ✈️ Usar o chat **offline após o primeiro download** dos modelos de IA e tradução.
 - 🖼️ Colar imagens com **Ctrl + V** ou arrastá-las para a página, conforme o suporte do Chrome.
 - 🌍 Detectar o idioma e traduzir perguntas e respostas quando necessário.
 - ✨ Acompanhar respostas sendo geradas progressivamente, com indicador de atividade.
@@ -139,23 +139,6 @@ Experimente enviar:
 
 Nas próximas conversas, se os modelos estiverem instalados, o Chrome geralmente não precisará baixá-los outra vez. Atualizações do navegador, falta de armazenamento ou remoção dos dados dos modelos podem exigir novo download.
 
-### 🔄 Como abrir o projeto depois
-
-Depois da instalação inicial, **não precisa repetir o `git clone` nem o `npm ci` toda vez**. Basta abrir um terminal na pasta `Chrome_IA_Integrada` e executar:
-
-```bash
-npm start
-```
-
-Para **atualizar o código da branch principal** antes de executar, use:
-
-```bash
-git switch main
-git pull origin main
-npm ci
-npm start
-```
-
 ## 📴 Posso usar sem internet?
 
 **Sim, depois da preparação inicial.** Baixe o código e as dependências, execute uma primeira conversa e garanta que o Chrome tenha baixado os modelos de IA e tradução. Depois você pode desconectar a internet e continuar usando a versão local:
@@ -229,6 +212,14 @@ npm test
 
 Esses testes verificam a lógica do JavaScript, mas **não substituem testes no Chrome com os modelos locais**.
 
+### Para quem quer estudar a arquitetura
+
+- [Visão da arquitetura](docs/ARCHITECTURE.md): separação de módulos, injeção de provedores e fluxo de mensagens.
+- [Auditoria e recomendações de segurança](SECURITY.md): medidas implementadas e riscos remanescentes.
+- [Contrato dos provedores](providers/README.md): como desenvolver suporte a outro modelo.
+
+O código atual roda somente com os módulos nativos do Node.js; `npm ci` continua disponível para garantir consistência da instalação, mesmo sem pacotes npm de terceiros.
+
 ## 📚 Referências
 
 - [Prompt API — Chrome for Developers](https://developer.chrome.com/docs/ai/prompt-api)
@@ -241,28 +232,3 @@ Esses testes verificam a lógica do JavaScript, mas **não substituem testes no 
 **Feito para aprender, experimentar e conversar com IA direto no navegador.** 🚀
 
 *Este é um projeto independente e educacional. A IA local pode cometer erros; não trate respostas como fatos garantidos.*
-
-
-## 🏗️ Arquitetura para novos modelos
-
-A aplicação agora tem adaptadores de modelo em `providers/`: contrato `AIProvider`, implementação `ChromePromptProvider` e registro `providerRegistry`. Para conectar outro modelo, consulte [providers/README.md](providers/README.md). O histórico e a interface são independentes do provedor.
-
-## 🛡️ Segurança no primeiro refactor
-
-O servidor local aceita exclusivamente recursos estáticos da aplicação e conexões com Host local, com CSP e proteções de MIME/clickjacking. Não publica arquivos internos, testes ou credenciais. A pasta `node_modules` foi removida do versionamento e não há dependências npm de terceiros necessárias para a versão web: o servidor usa módulos nativos do Node.js. Arquivos privados permanecem locais. Você ainda deve proteger seu perfil Chrome e backups porque o histórico é local e não criptografado pelo app.
-
-
-### Refactor v1 — para quem quer estudar a arquitetura
-
-- [Visão da arquitetura](docs/ARCHITECTURE.md): separação de módulos, injeção de provedores e fluxo de mensagens.
-- [Auditoria e recomendações de segurança](SECURITY.md): medidas implementadas e riscos remanescentes.
-- [Contrato dos provedores](providers/README.md): como desenvolver suporte a outro modelo.
-
-O código atual roda somente com os módulos nativos do Node.js; `npm ci` continua disponível para garantir consistência da instalação, mesmo sem pacotes npm de terceiros.
-
-
-### 💻 Código em respostas da IA
-
-Quando a IA gerar exemplos de programação, a interface identifica a linguagem declarada em Markdown (por exemplo, Python, JavaScript, TypeScript, HTML ou SQL) e exibe um painel com destaque de sintaxe. O modelo é orientado a gerar trechos em blocos de código; existe reconhecimento adicional de padrões claros quando ele não usa Markdown. A tradução para português ocorre apenas na explicação, **não nas linhas do código**, para evitar alterar instruções ou identação.
-
-O reconhecimento automático é heurístico: exemplos ambíguos podem aparecer com o título genérico **Código**. Se o modelo gerar um exemplo incorreto, o painel não corrige a lógica; revise o código antes de executá-lo. Tudo funciona offline, sem bibliotecas de syntax highlighting remotas.
