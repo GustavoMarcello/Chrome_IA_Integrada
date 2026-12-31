@@ -36,3 +36,7 @@ Este documento descreve o modelo de ameaças, as medidas adotadas no refactor v1
 - Dependências novas exigem revisão de licença, manutenção, superfície de ataque e impacto offline.
 
 O servidor de desenvolvimento não deve ser exposto publicamente (não altere 127.0.0.1 para 0.0.0.0 sem revisão completa).
+
+### WebGPU e WebAssembly (WebLLM)
+
+O provedor opcional WebLLM executa WebAssembly no navegador e necessita da diretiva restrita `script-src 'self' 'wasm-unsafe-eval'`. Não é utilizado `unsafe-eval`, nem scripts remotos ou CDNs em tempo de execução. O `connect-src` permite somente as origens públicas necessárias para baixar arquivos do modelo (Hugging Face e bibliotecas oficiais). O servidor continua acessível apenas por `localhost`.
