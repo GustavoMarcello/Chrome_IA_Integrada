@@ -274,15 +274,6 @@ O servidor HTTP roda com módulos nativos do Node.js. A inferência WebGPU usa `
 **Feito para aprender, experimentar e conversar com IA direto no navegador.** 🚀
 
 *Este é um projeto independente e educacional. A IA local pode cometer erros; não trate respostas como fatos garantidos.*
-
-
-### Precisão factual e proteção contra loops
-
-As instruções de Gemini Nano, Qwen e Gemma proíbem inventar fatos, títulos,
-continuações, plataformas, datas e fontes. Se faltar informação essencial, o modelo
-deve pedir esclarecimento; quando não souber, deve indicar incerteza em vez de criar
-itens para completar uma lista. Sem consulta a fontes externas, isto reduz, mas não elimina, alucinações.
-
 O gerador monitora repetições de texto e listas que apenas incrementam números ou
 algarismos romanos. Quando detecta um ciclo, encerra a resposta, marca-a como parcial
 e avisa o usuário. O detector é heurístico: listas legítimas extensas de mesma estrutura
