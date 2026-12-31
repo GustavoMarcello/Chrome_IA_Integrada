@@ -37,3 +37,23 @@ test('bloco em streaming sem fechamento não quebra o parser', () => {
   assert.equal(blocks[1].type, 'code');
   assert.equal(blocks[1].text, 'print("oi")');
 });
+
+
+test('renderiza tabela Markdown válida com alinhamento e células inline', () => {
+  const blocks = parseMarkdownBlocks('| Nome | Descrição |\n| :--- | ---: |\n| **Alice** | 5 |\n| Bob | 8 |');
+  assert.deepEqual(blocks.map((b) => b.type), ['table']);
+  assert.deepEqual(blocks[0].headers, ['Nome', 'Descrição']);
+  assert.deepEqual(blocks[0].align, ['left', 'right']);
+  assert.deepEqual(blocks[0].rows, [['**Alice**', '5'], ['Bob', '8']]);
+});
+
+test('corrige tabela compactada em uma linha e preserva texto inicial', () => {
+  const blocks = parseMarkdownBlocks('Veja os elementos: | Elemento | Descrição | | --- | --- | | Pessoas | Pai e mãe | | Produto | **Queijo** |');
+  assert.deepEqual(blocks.map((b) => b.type), ['paragraph', 'table']);
+  assert.equal(blocks[1].rows.length, 2);
+  assert.equal(blocks[1].rows[1][1], '**Queijo**');
+});
+
+test('não interpreta pipes de prosa como tabela', () => {
+  assert.deepEqual(parseMarkdownBlocks('O operador a | b funciona.').map(b=>b.type), ['paragraph']);
+});
