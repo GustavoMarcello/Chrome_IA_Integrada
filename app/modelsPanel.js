@@ -140,7 +140,8 @@ export function createModelsPanel({
       const title = node('div', 'model-row-title');
       title.appendChild(node('strong', '', model.name));
       row.append(title, node('div', 'model-row-meta',
-        model.description + ' · VRAM estimada: ' + model.vramGB.toLocaleString('pt-BR') + ' GB · texto'));
+        model.description + ' · VRAM estimada: ' + model.vramGB.toLocaleString('pt-BR') + ' GB · texto'
+        + (model.id.startsWith('Qwen3.5-0.8B-') ? ' · Parâmetros limitados para reduzir repetições' : '')));
       const actions = node('div', 'model-row-actions');
       const placeholder = node('span', 'model-row-meta', 'Verificando instalação…');
       actions.appendChild(placeholder);

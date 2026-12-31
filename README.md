@@ -260,3 +260,10 @@ O código atual roda somente com os módulos nativos do Node.js; `npm ci` contin
 - O GitHub Actions instala as dependências, executa testes, valida a sintaxe e verifica os assets públicos. Uma instalação em Chrome com WebGPU ainda exige teste manual no hardware real.
 - A porta padrão 8080 permanece configurável via `PORT` e **a mudança de porta altera a origem do cache e do histórico**.
 - Versões de dependências e políticas de cache podem mudar; não trate o cache do navegador como armazenamento garantido.
+
+### Qualidade das respostas e prevenção de repetições
+
+- Para os modelos Qwen, a aplicação envia `extra_body.enable_thinking = false` ao WebLLM. Mesmo quando um modelo devolve `<think>...</think>`, a aplicação remove esse conteúdo **durante o streaming e antes do salvamento**, sem exibir fragmentos parciais.
+- O Qwen3.5 0.8B utiliza um prompt **curto, em português brasileiro**, histórico reduzido, limite de tokens específico, `repetition_penalty` e temperatura ajustada para 0,2–0,65. São medidas para melhorar a estabilidade, não uma garantia de precisão factual.
+- Se houver três repetições consecutivas de um mesmo trecho longo, o streaming do 0.8B interrompe a geração e sinaliza a resposta como parcial.
+- **Limitação:** modelos pequenos ainda podem inventar informações. Para perguntas técnicas, detalhadas ou factuais, prefira o Qwen3.5 2B ou 4B e confira informações críticas em fontes confiáveis.

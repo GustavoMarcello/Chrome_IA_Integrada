@@ -101,6 +101,10 @@ async function submitChat() {
     assistantMessage.modelLanguage = result.modelLanguage;
     assistantMessage.detectedLanguage = result.detectedLanguage;
     assistantMessage.samplingApplied = result.samplingApplied;
+    if (result.repetitionDetected) {
+      assistantMessage.partial = true;
+      notify('O modelo entrou em repetição e a resposta foi encerrada. Para perguntas mais complexas, experimente Qwen3.5 2B.', 0);
+    }
     assistantMessage.language = result.detectedLanguage;
     userMessage.language = result.detectedLanguage;
     chat.language = result.detectedLanguage;

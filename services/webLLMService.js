@@ -1,5 +1,6 @@
 import { findModel } from './modelCatalog.js';
 import { buildSystemInstruction } from './promptBuilder.js';
+import { sanitizeModelOutput, isCompactQwen, compactQwenInstruction, generationOptionsForModel } from './modelOutput.js';
 
 export class WebLLMService {
   constructor({ workerFactory } = {}) {
@@ -130,26 +131,49 @@ export class WebLLMService {
     await modelPreparation;
     if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
     const original = userMessage.text.trim();
+    const compact = isCompactQwen(this.modelId);
     const messages = [
-      { role: 'system', content: buildSystemInstruction({
-        language: 'Português brasileiro', answerLength: settings.answerLength || 'short'
-      }) },
-      ...priorMessages.filter((item) => (item.role === 'user' || item.role === 'assistant') &&
-        typeof item.text === 'string' && item.text.trim()).slice(-12).map((item) => ({
-        role: item.role, content: item.text.slice(0, 2400)
+      { role: 'system', content: compact
+        ? compactQwenInstruction()
+        : buildSystemInstruction({
+          language: 'Português brasileiro', answerLength: settings.answerLength || 'short'
+        })
+      },
+      ...priorMessages.filter((item) =>
+        (item.role === 'user' || item.role === 'assistant') &&
+        typeof item.text === 'string' && item.text.trim()
+      ).slice(compact ? -4 : -12).map((item) => ({
+        role: item.role,
+        content: (item.role === 'assistant'
+          ? sanitizeModelOutput(item.text)
+          : item.text).slice(0, compact ? 900 : 2400)
       })),
       { role: 'user', content: original }
     ];
-    const maxTokens = { short: 512, balanced: 768, detailed: 1024 }[settings.answerLength] || 512;
-    onStatus('Gerando resposta local no WebGPU…');
-    const text = await this.request('generate', {
-      modelId: this.modelId, messages,
-      options: { temperature: settings.temperature, max_tokens: maxTokens }
-    }, { signal, onToken });
-    if (!text.trim()) throw new Error('O modelo não retornou resposta.');
+    const options = generationOptionsForModel(this.modelId, settings);
+    onStatus(compact ? 'Gerando em português com proteção contra repetições…'
+      : 'Gerando resposta local no WebGPU…');
+    let lastVisible = '';
+    const result = await this.request('generate', {
+      modelId: this.modelId, messages, options
+    }, { signal, onToken(value) {
+      // Defesa adicional: mesmo que o worker mude, tags não chegam ao chat.
+      const visible = sanitizeModelOutput(value, { streaming: true });
+      if (visible !== lastVisible) {
+        lastVisible = visible;
+        onToken(visible);
+      }
+    } });
+    const rawText = typeof result === 'string' ? result : result?.text;
+    const text = sanitizeModelOutput(rawText);
+    if (!text.trim()) throw new Error(
+      'O modelo não conseguiu produzir uma resposta objetiva. Tente novamente ou selecione Qwen3.5 2B.'
+    );
+    if (lastVisible !== text) onToken(text);
     return {
       text, modelText: text, modelLanguage: 'pt',
-      detectedLanguage: 'pt', samplingApplied: 'numeric'
+      detectedLanguage: 'pt', samplingApplied: 'numeric',
+      repetitionDetected: Boolean(result?.repetitionDetected)
     };
   }
 }
