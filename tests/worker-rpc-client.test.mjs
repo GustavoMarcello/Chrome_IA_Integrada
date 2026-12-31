@@ -68,3 +68,14 @@ test('callback de streaming com erro interrompe worker em vez de travar a UI', a
   await assert.rejects(a, /UI falhou/);
   assert.equal(fake.worker.terminated, true);
 });
+
+
+test('campos opcionais não podem sobrescrever id ou tipo da operação', async () => {
+  const fake = fakeWorker();
+  const rpc = new WorkerRpcClient(() => fake.worker);
+  const work = rpc.request('cached', { id: -123, type: 'remove', modelId: 'safe' });
+  assert.equal(fake.sent[0].type, 'cached');
+  assert.ok(fake.sent[0].id > 0);
+  fake.worker.onmessage({ data: { id: fake.sent[0].id, kind: 'result', value: true } });
+  assert.equal(await work, true);
+});

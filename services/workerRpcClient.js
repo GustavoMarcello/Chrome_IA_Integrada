@@ -72,7 +72,8 @@ export class WorkerRpcClient {
       signal?.addEventListener('abort', cancel, { once: true });
       try {
         // fields só é gerado por módulos internos, nunca por dados arbitrários de UI.
-        worker.postMessage({ id, type, ...fields });
+        // O envelope prevalece mesmo se alguém adicionar um campo conflitante.
+        worker.postMessage({ ...fields, id, type });
       } catch (error) {
         this.pending.delete(id);
         cleanup();
